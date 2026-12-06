@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import logging
 import os
+import secrets
 import tempfile
 import threading
 import time
@@ -14,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import requests
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -55,6 +57,7 @@ from .schemas import (
     DatabaseEntitiesResponse,
     FeedbackRequest,
     FeedbackResponse,
+    GoogleAuthRequest,
     HistoryResponse,
     LoginRequest,
     MessageResponse,
@@ -360,6 +363,72 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_ses
         db.refresh(user)
     login_action = "ADMIN_LOGIN" if normalize_role(user.role) == "admin" else "USER_LOGIN"
     _log_audit(db, user, login_action, f"Signed in via authenticated session ({normalize_role(user.role)})")
+    return _auth_response(db, user)
+
+
+def _verify_google_id_token(id_token: str) -> dict[str, Any]:
+    """Verify a Google OAuth ID token against Google's tokeninfo endpoint."""
+    try:
+        resp = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": id_token},
+            timeout=6,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to reach Google authentication service.",
+        ) from exc
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Google sign-in token.")
+
+    claims = resp.json()
+    email_verified = str(claims.get("email_verified", "")).lower() == "true"
+    email = str(claims.get("email", "")).strip().lower()
+    if not email_verified or not email:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google account email is not verified.")
+
+    expected_client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    if expected_client_id and claims.get("aud") != expected_client_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google token audience mismatch.")
+
+    name = str(claims.get("name") or email.split("@", 1)[0]).strip()[:120] or "Google User"
+    return {"email": email, "name": name}
+
+
+@app.post("/auth/google", response_model=AuthResponse, tags=["auth"])
+def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_session)) -> AuthResponse:
+    """Authenticate or provision an employee account using a verified Google OAuth ID token."""
+    claims = _verify_google_id_token(payload.id_token)
+    email = claims["email"]
+    name = claims["name"]
+    is_allowlisted_admin = email in admin_email_allowlist()
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        assigned_role = "admin" if is_allowlisted_admin else "employee"
+        user = User(
+            name=name,
+            email=email,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            role=assigned_role,
+        )
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="An account with that email already exists.") from exc
+        db.refresh(user)
+        _log_audit(db, user, "USER_REGISTER", f"Registered {assigned_role} account via Google OAuth")
+    elif is_allowlisted_admin and normalize_role(user.role) != "admin":
+        user.role = "admin"
+        db.commit()
+        db.refresh(user)
+
+    login_action = "ADMIN_LOGIN" if normalize_role(user.role) == "admin" else "USER_LOGIN"
+    _log_audit(db, user, login_action, f"Signed in via Google OAuth ({normalize_role(user.role)})")
     return _auth_response(db, user)
 
 

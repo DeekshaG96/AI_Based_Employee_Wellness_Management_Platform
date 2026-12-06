@@ -306,3 +306,59 @@ def test_admin_telemetry_role_update_and_structured_audit_trails(client: TestCli
     assert entities.status_code == 200
     actions = {item["action"] for item in entities.json()["audit_trails"]}
     assert {"USER_REGISTER", "ADMIN_LOGIN", "JOURNAL_ANALYSIS", "RECOMMENDATION_ACCEPT", "ADMIN_ROLE_UPDATE"}.issubset(actions)
+
+
+def test_google_oauth_creates_and_authenticates_user(client: TestClient, monkeypatch):
+    class FakeResp:
+        def __init__(self, status_code: int, body: dict):
+            self.status_code = status_code
+            self._body = body
+
+        def json(self):
+            return self._body
+
+    def fake_get(url, params=None, timeout=None):
+        del url, timeout
+        tok = (params or {}).get("id_token")
+        if tok == "valid-google-id-token-123456":
+            return FakeResp(
+                200,
+                {
+                    "email": "google.user@company.com",
+                    "email_verified": "true",
+                    "name": "Google User",
+                    "aud": "test-client-id",
+                },
+            )
+        if tok == "unverified-google-token-123456":
+            return FakeResp(
+                200,
+                {
+                    "email": "unverified@company.com",
+                    "email_verified": "false",
+                    "aud": "test-client-id",
+                },
+            )
+        return FakeResp(400, {"error_description": "Invalid Value"})
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id")
+    monkeypatch.setattr("wellness_api.main.requests.get", fake_get)
+
+    # 1. Valid Google token provisions user and issues working bearer token
+    res1 = client.post("/auth/google", json={"id_token": "valid-google-id-token-123456"})
+    assert res1.status_code == 200, res1.text
+    body1 = res1.json()
+    assert body1["user"]["email"] == "google.user@company.com"
+    assert body1["user"]["role"] == "employee"
+    me_res = client.get("/auth/me", headers={"Authorization": f"Bearer {body1['access_token']}"})
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "google.user@company.com"
+
+    # 2. Second Google login reuses existing user ID
+    res2 = client.post("/auth/google", json={"id_token": "valid-google-id-token-123456"})
+    assert res2.status_code == 200
+    assert res2.json()["user"]["id"] == body1["user"]["id"]
+
+    # 3. Unverified email or invalid token is rejected with 401
+    assert client.post("/auth/google", json={"id_token": "unverified-google-token-123456"}).status_code == 401
+    assert client.post("/auth/google", json={"id_token": "invalid-google-id-token-123456"}).status_code == 401

@@ -37,6 +37,9 @@ from wellness.api_client import (
     get_database_entities as api_get_database_entities,
 )
 from wellness.api_client import (
+    google_login as api_google_login,
+)
+from wellness.api_client import (
     history as api_history,
 )
 from wellness.api_client import (
@@ -2805,8 +2808,103 @@ def render_landing_hero_3d() -> str:
 
 
 
+def _google_oauth_config() -> tuple[str, str, str]:
+    """Read Google OAuth 2.0 Web client configuration from Streamlit secrets or env."""
+    def _cfg(key: str, default: str = "") -> str:
+        try:
+            val = st.secrets.get(key)
+            if val:
+                return str(val).strip()
+        except Exception:
+            pass
+        return os.getenv(key, default).strip()
+
+    client_id = _cfg("GOOGLE_CLIENT_ID")
+    client_secret = _cfg("GOOGLE_CLIENT_SECRET")
+    redirect_uri = _cfg("GOOGLE_REDIRECT_URI", "http://localhost:8501")
+    return client_id, client_secret, redirect_uri
+
+
+def _handle_google_oauth_callback() -> None:
+    """Exchange Google OAuth authorization code for an ID token and sign the user in."""
+    code = st.query_params.get("code")
+    oauth_error = st.query_params.get("error")
+    if oauth_error:
+        st.query_params.clear()
+        st.error(f"Google sign-in was cancelled or denied ({oauth_error}).")
+        return
+    if not code:
+        return
+
+    client_id, client_secret, redirect_uri = _google_oauth_config()
+    if not client_id or not client_secret:
+        st.query_params.clear()
+        st.error("Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).")
+        return
+
+    st.query_params.clear()
+    with st.spinner("Completing Google sign-in..."):
+        try:
+            token_resp = requests.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+                timeout=10,
+            )
+            if token_resp.status_code != 200:
+                st.error("Google token exchange failed. Verify GOOGLE_REDIRECT_URI matches your Google Cloud Console setting.")
+                return
+            id_token = token_resp.json().get("id_token")
+            if not id_token:
+                st.error("Google did not return an ID token. Ensure 'openid email profile' scopes are enabled.")
+                return
+            auth = api_google_login(id_token)
+            verified_role = str(auth.get("user", {}).get("role", "employee")).strip().lower()
+            target_view = "🛡️" if verified_role == "admin" else "📈"
+            _apply_auth(auth, target_view=target_view)
+            st.toast("Signed in with Google!", icon="✅")
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Google authentication failed: {exc}")
+
+
+def _render_google_signin_button(key_suffix: str) -> None:
+    """Render a 'Continue with Google' OAuth 2.0 button when configured, or a clean setup hint."""
+    from urllib.parse import urlencode
+
+    client_id, client_secret, redirect_uri = _google_oauth_config()
+    st.markdown(
+        '<div style="display:flex;align-items:center;gap:10px;margin:10px 0 8px 0;">'
+        '<div style="flex:1;height:1px;background:#e2e8f0;"></div>'
+        '<span style="font-size:0.74rem;color:#64748b;font-weight:600;">OR</span>'
+        '<div style="flex:1;height:1px;background:#e2e8f0;"></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    if client_id and client_secret:
+        params = urlencode({
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "access_type": "online",
+            "prompt": "select_account",
+        })
+        auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{params}"
+        st.link_button("🔵 Continue with Google", auth_url, use_container_width=True)
+    else:
+        st.caption("🔵 Google Sign-In ready — add `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` to `.env` or Streamlit Secrets to enable.")
+        _ = key_suffix
+
+
 def render_landing_and_auth():
     """Render EquiMind's elegant, high-aesthetic executive wellness access sanctuary."""
+    _handle_google_oauth_callback()
     st.markdown("""
 <style>
 /* Cool Breezy Serene Atmospheric Background */
@@ -3246,6 +3344,7 @@ table tbody tr:hover td {
                                 st.rerun()
                         except Exception as exc:
                             st.error(f"Authentication failed: {exc}")
+            _render_google_signin_button("user_login")
 
         # ---------------------------------------------------------------------
         # 2. DEDICATED ADMINISTRATOR / EXECUTIVE LOGIN PORTAL
@@ -3327,6 +3426,7 @@ table tbody tr:hover td {
                             st.rerun()
                         except Exception as exc:
                             st.error(f"Could not create profile: {exc}")
+            _render_google_signin_button("register")
 
         st.markdown("""
 <div style="text-align: center; margin-top: 14px; font-size: 0.72rem; color: #64748b; line-height: 1.4;">

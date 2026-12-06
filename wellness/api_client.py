@@ -236,6 +236,70 @@ def login(email: str, password: str) -> dict[str, Any]:
         conn.close()
 
 
+def google_login(id_token: str) -> dict[str, Any]:
+    """Authenticate or provision an account using a Google OAuth ID token."""
+    if is_api_available():
+        return _request("POST", "/auth/google", json={"id_token": id_token})
+    _raise_if_remote_api_configured()
+
+    try:
+        resp = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": id_token},
+            timeout=6,
+        )
+    except Exception as exc:
+        raise ApiError("Unable to reach Google authentication service.") from exc
+    if resp.status_code != 200:
+        raise ApiError("Invalid Google sign-in token.")
+    claims = resp.json()
+    if str(claims.get("email_verified", "")).lower() != "true" or not claims.get("email"):
+        raise ApiError("Google account email is not verified.")
+
+    email = str(claims["email"]).strip().lower()
+    name = str(claims.get("name") or email.split("@", 1)[0]).strip()[:120] or "Google User"
+
+    from .storage import (
+        admin_email_allowlist,
+        bootstrap_admin_from_env,
+        connect_database,
+        get_user_by_email,
+        register_user,
+    )
+
+    t0 = time.perf_counter()
+    conn = connect_database()
+    try:
+        bootstrap_admin_from_env(conn)
+        existing = get_user_by_email(conn, email)
+        if existing is None:
+            uid = register_user(conn, name, email, secrets.token_urlsafe(32))
+            uname = name
+            urole = "admin" if email in admin_email_allowlist() else "employee"
+        else:
+            uid = int(existing["id"])
+            uname = str(existing.get("name") or name)
+            urole = str(existing.get("role") or "employee").strip().lower()
+            if email in admin_email_allowlist():
+                urole = "admin"
+        tok = secrets.token_urlsafe(24)
+        _LOCAL_SESSIONS[tok] = (uid, urole)
+        _record_local_telemetry("POST", "/auth/google", t0, 200)
+        _record_local_audit(
+            uid,
+            uname,
+            "ADMIN_LOGIN" if urole == "admin" else "USER_LOGIN",
+            f"Authenticated via Google OAuth ({urole})",
+        )
+        return {
+            "access_token": tok,
+            "token_type": "bearer",
+            "user": {"id": uid, "name": uname, "email": email, "role": urole},
+        }
+    finally:
+        conn.close()
+
+
 def logout(token: str) -> None:
     if token:
         _LOCAL_SESSIONS.pop(token, None)
