@@ -173,8 +173,9 @@ CUSTOM_CSS = """<style>
   height: 0 !important;
 }
 header[data-testid="stHeader"] {
-  background: transparent !important;
-  height: 2.2rem !important;
+  background: rgba(250, 248, 244, 0.96) !important;
+  border-bottom: 1px solid #e9e4da !important;
+  height: 3.25rem !important;
   z-index: 99 !important;
 }
 
@@ -333,7 +334,7 @@ header[data-testid="stHeader"] {
 
 .block-container {
   max-width: 1380px !important;
-  padding: 0.95rem 2.2rem 3.2rem !important;
+  padding: 4.5rem 2.2rem 3.2rem !important;
 }
 
 /* Refined Luxury Typography Hierarchy - Editorial Serifs Everywhere */
@@ -2934,6 +2935,7 @@ def render_landing_and_auth():
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-top: 0.75rem;
     margin-bottom: 22px;
     padding-bottom: 12px;
     border-bottom: 1px solid #dce6da;
