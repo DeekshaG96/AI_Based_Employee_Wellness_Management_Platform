@@ -45,6 +45,7 @@ class AnalysisReport:
     dominant_emotion: str = "neutral"
     emotion_scores: dict[str, float] = field(default_factory=dict)
     recommendations: dict[str, Any] = field(default_factory=dict)
+    recommendation_id: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable machine-readable report."""

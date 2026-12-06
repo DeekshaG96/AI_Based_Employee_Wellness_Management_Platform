@@ -36,7 +36,11 @@ def register(client: TestClient, email: str = "ada@example.com") -> tuple[str, i
 def test_health_checks_database(client: TestClient):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "connected"}
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["database"] == "connected"
+    assert "backend" in body
+    assert "provider" in body
 
 
 def test_authenticate_analyze_and_history_are_user_scoped(client: TestClient, monkeypatch):
@@ -169,14 +173,21 @@ def test_rbac_admin_endpoints_reject_anonymous_and_employees(client: TestClient,
     entities = client.get("/database/entities", headers=adm_headers)
     assert entities.status_code == 200
     ent_json = entities.json()
-    assert len(ent_json["journal_entries"]) == 1
-    assert "Confidential manager stress secret" not in ent_json["journal_entries"][0]["journal_text"]
-    assert "Redacted" in ent_json["journal_entries"][0]["journal_text"]
-    assert ent_json["reports"][0]["report_data"].get("original_text") == "[Redacted]"
+    assert ent_json["journal_entries"] == []
+    assert ent_json["reports"] == []
+    assert ent_json["recommendations"] == []
+    assert ent_json["user_feedback"] == []
+    assert all(row["user_id"] is None and row["journal_id"] is None for row in ent_json["audit_trails"])
+    assert any(row["username"] == "Employee (Anonymized)" for row in ent_json["audit_trails"])
 
     overview = client.get("/admin/overview", headers=adm_headers)
     assert overview.status_code == 200
-    assert len(overview.json()["records"]) == 1
+    ov_json = overview.json()
+    assert ov_json["k_anonymity_min"] == 5
+    assert ov_json["overall_aggregate"]["suppressed"] is True
+    assert ov_json["overall_aggregate"]["avg_compound_score"] is None
+    assert ov_json["overall_aggregate"]["emotion_counts"] == {}
+    assert ov_json["department_aggregates"][0]["suppressed"] is True
 
 
 def test_production_db_failure_refuses_sqlite_fallback(tmp_path, monkeypatch):

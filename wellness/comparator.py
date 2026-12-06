@@ -1,7 +1,7 @@
-"""Model comparison utility for Milestone 2 evaluation.
+"""Model comparison utility for NLP evaluation.
 
 Provides side-by-side analysis comparing lexical rule-based baselines (VADER + keyword matching)
-against the fine-tuned DistilBERT multi-label transformer model on the same input text.
+against the configured multi-label GoEmotions transformer pipeline (with lexical fallback when disabled).
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def run_lexical_baseline(text: str) -> dict[str, Any]:
 
 
 def run_transformer_analysis(text: str) -> dict[str, Any]:
-    """Run fine-tuned DistilBERT transformer multi-label classification."""
+    """Run configured GoEmotions multi-label classification (or lexical fallback when disabled)."""
     scores, dominant, method = classify_emotions_with_method(text)
     sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     top_emotions = [{"label": k, "score": round(v, 4)} for k, v in sorted_scores[:6]]
@@ -112,10 +112,11 @@ def compare_models(text: str) -> dict[str, Any]:
             "process syntactic context, negations, and semantic subtext beyond dictionary keyword lookups."
         )
     elif lex_dominant == "unclassified":
+        method_desc = "GoEmotions transformer" if "transformer" in transformer["method"] else "configured emotion classifier"
         insight = (
             f"Lexical baseline returned 'unclassified' due to lack of exact dictionary keywords. "
-            f"The fine-tuned DistilBERT transformer successfully generalized to capture '{trans_dominant}' "
-            f"({transformer['top_emotions'][0]['score']:.2f} confidence) through contextual embeddings."
+            f"The {method_desc} inferred '{trans_dominant}' "
+            f"({transformer['top_emotions'][0]['score']:.2f} relative score) via its active estimator ({transformer['method']})."
         )
     else:
         insight = (

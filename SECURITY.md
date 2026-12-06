@@ -8,17 +8,22 @@
 
 ---
 
-## 🔒 Security Practices in MoodMentor
+## 🔒 Security Practices in MoodMentor / EquiMind
 
-1. **Password Storage:**
+1. **Password & Session Storage:**
    - Passwords are never stored in plain text.
-   - Credentials use random per-user cryptographic salts and PBKDF2-HMAC-SHA256 key derivation with 120,000 iterations.
-2. **SQL Injection Defense:**
-   - All SQLite queries use parameterized placeholders (`?`), preventing SQL injection vulnerabilities.
-3. **Input Sanitization:**
-   - Ingested texts and file uploads are strictly validated and checked against UTF-8 encodings and header integrity.
+   - Credentials use per-user cryptographic salts and PBKDF2-HMAC-SHA256 key derivation (`310,000` iterations in the FastAPI service; `120,000` in legacy SQLite fallback).
+   - Bearer session tokens are stored exclusively as SHA-256 digests (`auth_sessions.token_hash`).
+2. **Access Control, CORS & Brute-Force Protection:**
+   - Server-verified role-based access control (`employee` default on signup; administrator verification via `require_admin`).
+   - Ownership checks across user history, deletions, and recommendation feedback (`POST /feedback`).
+   - Restricted origin allowlist via `CORS_ALLOWED_ORIGINS` and sliding-window login rate limiting (`429 Too Many Requests`).
+3. **Database & Privacy Hardening:**
+   - All SQL queries use SQLAlchemy parameterized statements or parameterized sqlite3 placeholders.
+   - Administrator overview/entity endpoints omit employee reflection text and enforce `k >= 5` small-group suppression.
+   - Neon / PostgreSQL production connections use TLS (`sslmode=require`), connection pooling with pre-ping, and refuse silent SQLite fallback in production.
 4. **Environment Isolation:**
-   - Secrets and local databases (`wellness.db`) are excluded from version control via `.gitignore`.
+   - Secrets (`.env`, `.env.local`) and local SQLite files (`wellness.db`, `moodmentor.db`) are excluded from version control via `.gitignore`.
 
 ---
 

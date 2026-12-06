@@ -16,6 +16,12 @@ services:
       - key: SPACY_MODEL
         value: en_core_web_sm
       - key: WELLNESS_DISABLE_TRANSFORMER
+        # Render free-tier containers have insufficient RAM (~512 MB) to load the
+        # DistilBERT/GoEmotions transformer model (~250 MB + runtime overhead).
+        # Setting this to "1" switches the deployed API to the VADER lexical fallback.
+        # NOTE: The README and any public documentation must clearly state that the
+        # deployed API uses the VADER lexical classifier, not the full transformer pipeline.
+        # Remove this variable (or set to "0") on a paid plan with >= 1 GB RAM.
         value: "1"
 
   - type: web

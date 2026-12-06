@@ -86,6 +86,7 @@ class AnalysisResponse(BaseModel):
     emotion_method: str
     emotion_scores: dict[str, float]
     recommendations: RecommendationResponse
+    recommendation_id: int | None = None
 
 
 class HistoryEntry(BaseModel):
@@ -148,9 +149,17 @@ class RecommendRequest(BaseModel):
 
 
 class FeedbackRequest(BaseModel):
-    recommendation_id: int | None = None
+    recommendation_id: int | None = Field(default=None, ge=1)
     report_data: dict[str, Any] = Field(default_factory=dict)
     accepted_or_rejected: str = Field(default="accepted", max_length=32)
+
+    @field_validator("accepted_or_rejected")
+    @classmethod
+    def validate_decision(cls, value: str) -> str:
+        normalized = str(value or "").strip().lower()
+        if normalized not in {"accepted", "rejected"}:
+            raise ValueError("accepted_or_rejected must be 'accepted' or 'rejected'.")
+        return normalized
 
 
 class FeedbackResponse(BaseModel):
@@ -205,7 +214,7 @@ class ReportRecordResponse(BaseModel):
 class UserInfoResponse(BaseModel):
     id: int
     name: str
-    email: EmailStr
+    email: str
     role: str = "employee"
     profile_details: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime

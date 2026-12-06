@@ -1354,6 +1354,235 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 </style>"""
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
+# Final design layer is rendered after each view so it can normalize the older
+# page-specific styles without changing any of the product's existing flows.
+DESIGN_FINISH_CSS = """<style>
+:root {
+  --primary: #42634e;
+  --primary-hover: #304d3b;
+  --primary-light: #f1f5ef;
+  --primary-border: #dce6da;
+  --slate-900: #202923;
+  --slate-800: #303a33;
+  --slate-700: #4d5a50;
+  --slate-600: #68736b;
+  --slate-500: #7d887f;
+  --slate-200: #e3e8e1;
+  --slate-100: #edf0eb;
+  --slate-50: #f6f7f3;
+  --success: #4d795c;
+  --transition-smooth: all 180ms cubic-bezier(.2,.7,.2,1);
+  --shadow-subtle: 0 2px 8px rgba(32,41,35,.035), 0 12px 30px rgba(32,41,35,.035);
+  --shadow-hover: 0 8px 22px rgba(32,41,35,.09);
+  --card-3d-shadow: 0 12px 28px rgba(32,41,35,.06), inset 0 1px 0 rgba(255,255,255,.8);
+  --card-3d-hover: 0 16px 34px rgba(32,41,35,.10), inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+html, body, [data-testid="stAppViewContainer"] {
+  color: var(--slate-900) !important;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  text-rendering: optimizeLegibility;
+}
+.stApp {
+  background: linear-gradient(180deg, #f7f8f5 0%, #f3f5f1 100%) !important;
+  color: var(--slate-900) !important;
+}
+.stApp::before, .stApp::after {
+  opacity: .34 !important;
+  filter: blur(10px) !important;
+  animation: none !important;
+}
+.block-container {
+  max-width: 1440px !important;
+  padding: 1.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
+}
+
+h1, h2, .editorial-title, .editorial-heading,
+[data-testid="stHeadingWithActionElements"] h1,
+[data-testid="stHeadingWithActionElements"] h2,
+.stMarkdown h1, .stMarkdown h2 {
+  color: #294437 !important;
+  letter-spacing: -.035em !important;
+  line-height: 1.16 !important;
+}
+h1, .stMarkdown h1, [data-testid="stHeadingWithActionElements"] h1 {
+  font-size: clamp(1.85rem, 3.1vw, 2.55rem) !important;
+  margin-bottom: .55rem !important;
+}
+h2, .stMarkdown h2, [data-testid="stHeadingWithActionElements"] h2 {
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem) !important;
+}
+h3, h4, .stMarkdown h3, .stMarkdown h4,
+[data-testid="stHeadingWithActionElements"] h3,
+[data-testid="stHeadingWithActionElements"] h4 {
+  color: #303c34 !important;
+  letter-spacing: -.02em !important;
+}
+p, li, label, [data-testid="stMarkdownContainer"] p {
+  color: #59665d !important;
+  line-height: 1.62 !important;
+}
+
+/* Calm, consistent surfaces with depth reserved for meaningful cards. */
+[data-testid="stVerticalBlockBorderWrapper"],
+.equi-card, .equi-kpi, .bento-kpi-card, .workspace-header,
+[data-testid="stMetric"] {
+  border: 1px solid #e2e8df !important;
+  border-radius: 16px !important;
+  background: rgba(255,255,255,.92) !important;
+  box-shadow: var(--shadow-subtle) !important;
+  backdrop-filter: blur(8px);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:hover,
+.equi-card:hover, .equi-kpi:hover, .bento-kpi-card:hover,
+[data-testid="stMetric"]:hover {
+  transform: translateY(-2px) !important;
+  border-color: #cbd8c9 !important;
+  box-shadow: var(--shadow-hover) !important;
+}
+.workspace-header {
+  background: linear-gradient(130deg, #fff 0%, #f4f7f2 100%) !important;
+  border-color: #dfe7dc !important;
+  padding: clamp(18px, 2.6vw, 30px) !important;
+  transform: none !important;
+}
+.workspace-header:hover { transform: translateY(-1px) !important; }
+.workspace-title { color: #294437 !important; font-weight: 700 !important; }
+.workspace-subtitle { color: #6b776d !important; }
+
+/* Clear control hierarchy; small lift, no bounce or oversized glow. */
+.stButton > button, .stFormSubmitButton > button,
+.stDownloadButton > button {
+  min-height: 42px !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  box-shadow: 0 2px 5px rgba(32,41,35,.06) !important;
+  transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease !important;
+}
+.stButton > button[kind="primary"],
+button[data-testid="baseButton-primary"],
+.stFormSubmitButton > button[kind="primary"],
+div[data-testid="stFormSubmitButton"] button {
+  color: #fff !important;
+  background: #42634e !important;
+  border: 1px solid #42634e !important;
+  border-radius: 10px !important;
+  box-shadow: 0 3px 8px rgba(48,77,59,.16) !important;
+}
+.stButton > button[kind="primary"]:hover,
+button[data-testid="baseButton-primary"]:hover,
+.stFormSubmitButton > button[kind="primary"]:hover,
+div[data-testid="stFormSubmitButton"] button:hover {
+  background: #304d3b !important;
+  border-color: #304d3b !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 14px rgba(48,77,59,.20) !important;
+}
+.stButton > button:not([kind="primary"]),
+button[data-testid="baseButton-secondary"],
+.stDownloadButton > button {
+  color: #405448 !important;
+  background: #fff !important;
+  border: 1px solid #dce4da !important;
+  border-radius: 10px !important;
+}
+.stButton > button:not([kind="primary"]):hover,
+button[data-testid="baseButton-secondary"]:hover,
+.stDownloadButton > button:hover {
+  background: #f5f7f3 !important;
+  border-color: #c8d5c6 !important;
+  transform: translateY(-1px) !important;
+}
+
+[data-testid="stTextInput"] div[data-baseweb="input"],
+[data-testid="stTextArea"] div[data-baseweb="textarea"],
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div,
+[data-baseweb="textarea"] {
+  border-color: #dce4da !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+[data-testid="stTextInput"] div[data-baseweb="input"]:focus-within,
+[data-testid="stTextArea"] div[data-baseweb="textarea"]:focus-within,
+[data-baseweb="select"] > div:focus-within {
+  border-color: #6f9078 !important;
+  box-shadow: 0 0 0 3px rgba(111,144,120,.15) !important;
+  transform: none !important;
+}
+
+/* Navigation stays legible and calm while preserving Streamlit's controls. */
+[data-testid="stSidebar"] {
+  background: #f1f3ef !important;
+  border-right: 1px solid #e2e7df !important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+  color: #536257 !important;
+}
+[data-testid="stSidebar"] [role="radiogroup"] { gap: 4px !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  min-height: 40px !important;
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  padding: 7px 10px !important;
+  box-shadow: none !important;
+  transition: background 150ms ease, border-color 150ms ease !important;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+  background: #e9eee7 !important;
+  border-color: #e0e7dd !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+  background: #e4ece2 !important;
+  border-color: #d4e0d1 !important;
+}
+
+[data-testid="stTabs"] [data-baseweb="tab-list"] {
+  gap: 4px !important;
+  border: 1px solid #e2e8df !important;
+  border-radius: 11px !important;
+  background: rgba(255,255,255,.76) !important;
+  box-shadow: none !important;
+  padding: 4px !important;
+}
+[data-testid="stTabs"] button[data-baseweb="tab"] {
+  min-height: 38px !important;
+  border-radius: 8px !important;
+  color: #68756b !important;
+}
+[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
+  color: #304d3b !important;
+  background: #edf3eb !important;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border: 1px solid #e2e8df !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+}
+
+:focus-visible { outline: 3px solid rgba(88,125,96,.42) !important; outline-offset: 2px !important; }
+@media (max-width: 760px) {
+  .block-container { padding: .75rem 1rem 2rem !important; }
+  .workspace-header { padding: 18px !important; }
+  .equi-topbar { flex-wrap: wrap; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+</style>"""
+
 # Realistic reflection starter presets
 PRESET_SCENARIOS = {
     "Choose a starter scenario (optional)...": "",
@@ -6878,7 +7107,11 @@ def call_gemini_chat(prompt: str, context: dict[str, Any], history: list[dict[st
     if not contents or contents[-1].get("role") != "user" or contents[-1]["parts"][0]["text"] != prompt:
         contents.append({"role": "user", "parts": [{"text": prompt}]})
 
-    models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"]
+    # Models ordered by preference — newest/best first, with lite as final fallback.
+    # gemini-1.5-flash and gemini-2.0-flash were shut down June 1 2026;
+    # gemini-2.5-flash was deprecated November 2026 → all replaced by Gemini 3 family.
+    models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    last_error: str | None = None
     for model_name in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         payload = {
@@ -6900,9 +7133,14 @@ def call_gemini_chat(prompt: str, context: dict[str, Any], history: list[dict[st
                     parts = cand[0].get("content", {}).get("parts", [])
                     if parts and "text" in parts[0]:
                         return parts[0]["text"]
+            else:
+                last_error = f"{model_name}: HTTP {res.status_code} — {res.text[:200]}"
         except Exception as _err:
-            _ = _err
+            last_error = f"{model_name}: {_err}"
 
+    if last_error:
+        import sys
+        print(f"[EquiAI] call_gemini_chat failed — {last_error}", file=sys.stderr)
     return None
 
 
@@ -13013,6 +13251,9 @@ def main():
         render_landing_and_auth()
     else:
         render_workspace()
+
+    # Keep a final, consistent visual pass above page-specific presentation rules.
+    st.markdown(DESIGN_FINISH_CSS, unsafe_allow_html=True)
 
 
 if __name__ == "__main__":

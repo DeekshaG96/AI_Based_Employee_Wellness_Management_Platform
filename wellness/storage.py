@@ -504,21 +504,40 @@ def save_report(
     return int(cursor.lastrowid)
 
 
+K_ANONYMITY_MIN = 5
+
+
 def _redact_report_dict(payload: Any) -> Any:
     if not isinstance(payload, dict):
         return payload
     cleaned = dict(payload)
-    for key in ("original_text", "cleaned_text", "processed_text", "vader_input_text"):
+    for key in ("original_text", "cleaned_text", "processed_text", "vader_input_text", "comment", "notes"):
         if key in cleaned:
             cleaned[key] = "[Redacted]"
     return cleaned
+
+
+def _coarsen_date(ts: Any) -> str:
+    raw = str(ts or "").strip()
+    if len(raw) >= 10:
+        return f"{raw[:10]}T00:00:00+00:00"
+    return raw
+
+
+def _parse_json_safe(val: Any) -> Any:
+    if isinstance(val, str):
+        try:
+            return json.loads(val)
+        except Exception:
+            return val
+    return val
 
 
 def get_all_database_entities(
     connection: sqlite3.Connection,
     redact_private_text: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Retrieve stored database entities, optionally redacting private reflection text."""
+    """Retrieve stored database entities; when redact_private_text=True, enforce admin k>=5 privacy."""
     users_rows = connection.execute("SELECT id, name, email, role, profile_details, created_at FROM users ORDER BY id ASC").fetchall()
     journal_rows = connection.execute("SELECT id, user_id, journal_text, created_at AS timestamp FROM journal_entries ORDER BY id DESC").fetchall()
     rec_rows = connection.execute("SELECT id, user_id, report_data, created_at FROM recommendations ORDER BY id DESC").fetchall()
@@ -526,13 +545,100 @@ def get_all_database_entities(
     feedback_rows = connection.execute("SELECT id, recommendation_id, report_data, accepted_or_rejected, created_at AS timestamp FROM user_feedback ORDER BY id DESC").fetchall()
     report_rows = connection.execute("SELECT id, user_id, username, report_data, created_at AS timestamp FROM reports ORDER BY id DESC").fetchall()
 
-    def _parse_json(val: Any) -> Any:
-        if isinstance(val, str):
-            try:
-                return json.loads(val)
-            except Exception:
-                return val
-        return val
+    if not redact_private_text:
+        return {
+            "users": [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "email": r["email"],
+                    "role": normalize_role(r["role"]),
+                    "profile_details": _parse_json_safe(r["profile_details"]),
+                    "created_at": r["created_at"],
+                }
+                for r in users_rows
+            ],
+            "journal_entries": [
+                {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "journal_text": r["journal_text"],
+                    "timestamp": r["timestamp"],
+                }
+                for r in journal_rows
+            ],
+            "recommendations": [
+                {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "report_data": _parse_json_safe(r["report_data"]),
+                    "created_at": r["created_at"],
+                }
+                for r in rec_rows
+            ],
+            "audit_trails": [
+                {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "username": r["username"],
+                    "action": r["action"],
+                    "journal_id": r["journal_id"],
+                    "recommendation": r["recommendation"],
+                    "timestamp": r["timestamp"],
+                }
+                for r in audit_rows
+            ],
+            "user_feedback": [
+                {
+                    "id": r["id"],
+                    "recommendation_id": r["recommendation_id"],
+                    "report_data": _parse_json_safe(r["report_data"]),
+                    "accepted_or_rejected": r["accepted_or_rejected"],
+                    "timestamp": r["timestamp"],
+                }
+                for r in feedback_rows
+            ],
+            "reports": [
+                {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "username": r["username"],
+                    "report_data": _parse_json_safe(r["report_data"]),
+                    "timestamp": r["timestamp"],
+                }
+                for r in report_rows
+            ],
+        }
+
+    # Strict Admin Privacy Mode: keep User Management directory (id/name/email/role only),
+    # omit raw journal entries completely, suppress small-group rows (< 5 contributors),
+    # and anonymize employee-triggered audit events.
+    rec_distinct = len({r["user_id"] for r in rec_rows if r["user_id"] is not None})
+    rep_distinct = len({r["user_id"] for r in report_rows if r["user_id"] is not None})
+
+    fb_parsed = []
+    fb_uids: set[Any] = set()
+    for r in feedback_rows:
+        rd = _parse_json_safe(r["report_data"])
+        if isinstance(rd, dict) and rd.get("user_id") is not None:
+            fb_uids.add(rd.get("user_id"))
+        fb_parsed.append((r, rd if isinstance(rd, dict) else {}))
+
+    anonymized_audits = []
+    for r in audit_rows:
+        act = str(r["action"] or "JOURNAL_ANALYSIS")
+        is_admin_act = act in {"ADMIN_LOGIN", "ADMIN_ROLE_UPDATE"}
+        anonymized_audits.append(
+            {
+                "id": r["id"],
+                "user_id": None,
+                "username": r["username"] if is_admin_act else "Employee (Anonymized)",
+                "action": act,
+                "journal_id": None,
+                "recommendation": r["recommendation"] if is_admin_act or act.startswith("RECOMMENDATION_") or act == "JOURNAL_ANALYSIS" else act.replace("_", " ").title(),
+                "timestamp": _coarsen_date(r["timestamp"]) if not is_admin_act else r["timestamp"],
+            }
+        )
 
     return {
         "users": [
@@ -541,70 +647,184 @@ def get_all_database_entities(
                 "name": r["name"],
                 "email": r["email"],
                 "role": normalize_role(r["role"]),
-                "profile_details": _parse_json(r["profile_details"]),
+                "profile_details": {},
                 "created_at": r["created_at"],
             }
             for r in users_rows
         ],
-        "journal_entries": [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "journal_text": (
-                    f"[Redacted private reflection · {len(str(r['journal_text'] or '').split())} words]"
-                    if redact_private_text
-                    else r["journal_text"]
-                ),
-                "timestamp": r["timestamp"],
+        "journal_entries": [],
+        "recommendations": (
+            [
+                {
+                    "id": r["id"],
+                    "user_id": None,
+                    "report_data": _redact_report_dict(_parse_json_safe(r["report_data"])),
+                    "created_at": _coarsen_date(r["created_at"]),
+                }
+                for r in rec_rows
+            ]
+            if rec_distinct >= K_ANONYMITY_MIN
+            else []
+        ),
+        "audit_trails": anonymized_audits,
+        "user_feedback": (
+            [
+                {
+                    "id": r["id"],
+                    "recommendation_id": None,
+                    "report_data": {
+                        "title": str(rd.get("title") or rd.get("practice") or "Care Suggestion"),
+                        "category": str(rd.get("category") or "Well-Being"),
+                        "decline_reason": str(rd.get("decline_reason") or "") if r["accepted_or_rejected"] == "rejected" else "",
+                    },
+                    "accepted_or_rejected": r["accepted_or_rejected"],
+                    "timestamp": _coarsen_date(r["timestamp"]),
+                }
+                for r, rd in fb_parsed
+            ]
+            if len(fb_uids) >= K_ANONYMITY_MIN
+            else []
+        ),
+        "reports": (
+            [
+                {
+                    "id": r["id"],
+                    "user_id": None,
+                    "username": "Anonymous Member",
+                    "report_data": _redact_report_dict(_parse_json_safe(r["report_data"])),
+                    "timestamp": _coarsen_date(r["timestamp"]),
+                }
+                for r in report_rows
+            ]
+            if rep_distinct >= K_ANONYMITY_MIN
+            else []
+        ),
+    }
+
+
+def get_admin_overview(connection: sqlite3.Connection) -> dict[str, Any]:
+    """Build strict k>=5 anonymized department and feedback aggregates for Admin Console."""
+    total_users_row = connection.execute("SELECT COUNT(*) AS c FROM users").fetchone()
+    total_users = int(total_users_row["c"]) if total_users_row else 0
+
+    rows = connection.execute(
+        "SELECT user_id, source_name, sentiment_label, dominant_emotion, compound_score FROM mood_entries"
+    ).fetchall()
+    dept_buckets: dict[str, list[sqlite3.Row]] = {}
+    all_uids: set[Any] = set()
+    for r in rows:
+        all_uids.add(r["user_id"])
+        src = str(r["source_name"] or "")
+        dept = "General"
+        if "[" in src and "]" in src:
+            parsed = src.split("[", 1)[1].split("]", 1)[0].strip()
+            if parsed:
+                dept = parsed
+        dept_buckets.setdefault(dept, []).append(r)
+
+    def _summarize(bucket: list[sqlite3.Row]) -> dict[str, Any]:
+        uids = {b["user_id"] for b in bucket if b["user_id"] is not None}
+        suppressed = len(uids) < K_ANONYMITY_MIN
+        if suppressed:
+            return {
+                "distinct_users": len(uids),
+                "total_checkins": len(bucket),
+                "suppressed": True,
+                "suppression_reason": f"Suppressed for k-anonymity (minimum {K_ANONYMITY_MIN} unique contributors required).",
+                "avg_compound_score": None,
+                "sentiment_counts": {},
+                "emotion_counts": {},
             }
-            for r in journal_rows
-        ],
-        "recommendations": [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "report_data": _redact_report_dict(_parse_json(r["report_data"])) if redact_private_text else _parse_json(r["report_data"]),
-                "created_at": r["created_at"],
-            }
-            for r in rec_rows
-        ],
-        "audit_trails": [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "username": r["username"],
-                "action": r["action"],
-                "journal_id": r["journal_id"],
-                "recommendation": r["recommendation"],
-                "timestamp": r["timestamp"],
-            }
-            for r in audit_rows
-        ],
-        "user_feedback": [
-            {
-                "id": r["id"],
-                "recommendation_id": r["recommendation_id"],
-                "report_data": _parse_json(r["report_data"]),
-                "accepted_or_rejected": r["accepted_or_rejected"],
-                "timestamp": r["timestamp"],
-            }
-            for r in feedback_rows
-        ],
-        "reports": [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "username": r["username"],
-                "report_data": _redact_report_dict(_parse_json(r["report_data"])) if redact_private_text else _parse_json(r["report_data"]),
-                "timestamp": r["timestamp"],
-            }
-            for r in report_rows
-        ],
+        sent_counts: dict[str, int] = {}
+        emo_counts: dict[str, int] = {}
+        comp_sum = 0.0
+        for b in bucket:
+            s_lbl = str(b["sentiment_label"] or "neutral").lower()
+            e_lbl = str(b["dominant_emotion"] or "neutral").lower()
+            sent_counts[s_lbl] = sent_counts.get(s_lbl, 0) + 1
+            emo_counts[e_lbl] = emo_counts.get(e_lbl, 0) + 1
+            comp_sum += float(b["compound_score"] or 0.0)
+        return {
+            "distinct_users": len(uids),
+            "total_checkins": len(bucket),
+            "suppressed": False,
+            "suppression_reason": None,
+            "avg_compound_score": round(comp_sum / len(bucket), 3) if bucket else None,
+            "sentiment_counts": sent_counts,
+            "emotion_counts": emo_counts,
+        }
+
+    department_aggregates = [
+        {"department": dept, **_summarize(bucket)}
+        for dept, bucket in sorted(dept_buckets.items())
+    ]
+
+    fb_rows = connection.execute("SELECT report_data, accepted_or_rejected FROM user_feedback").fetchall()
+    fb_uids: set[Any] = set()
+    fb_grouped: dict[tuple[str, str], int] = {}
+    acc_n = 0
+    rej_n = 0
+    for f in fb_rows:
+        dec = str(f["accepted_or_rejected"] or "accepted").lower()
+        if dec == "accepted":
+            acc_n += 1
+        elif dec == "rejected":
+            rej_n += 1
+        rd = _parse_json_safe(f["report_data"])
+        rd = rd if isinstance(rd, dict) else {}
+        if rd.get("user_id") is not None:
+            fb_uids.add(rd.get("user_id"))
+        title = str(rd.get("title") or rd.get("practice") or "Care Suggestion")
+        key = (title, dec)
+        fb_grouped[key] = fb_grouped.get(key, 0) + 1
+
+    fb_suppressed = len(fb_uids) < K_ANONYMITY_MIN
+    feedback_aggregates = (
+        [
+            {"practice": p, "decision": d, "count": c}
+            for (p, d), c in sorted(fb_grouped.items(), key=lambda x: x[1], reverse=True)
+            if c >= K_ANONYMITY_MIN
+        ]
+        if not fb_suppressed
+        else []
+    )
+
+    from datetime import datetime, timezone
+
+    return {
+        "total_users": total_users,
+        "k_anonymity_min": K_ANONYMITY_MIN,
+        "overall_aggregate": _summarize(rows),
+        "department_aggregates": department_aggregates,
+        "feedback_aggregate": {
+            "total_decisions": acc_n + rej_n,
+            "accepted": acc_n,
+            "rejected": rej_n,
+            "suppressed": fb_suppressed,
+            "suppression_reason": (
+                f"Individual practice breakdown suppressed until >= {K_ANONYMITY_MIN} unique feedback contributors."
+                if fb_suppressed
+                else None
+            ),
+            "items": feedback_aggregates,
+        },
+        "database_status": {
+            "backend": "sqlite",
+            "provider": "SQLite (Local)",
+            "status": "Connected",
+            "healthy": True,
+            "fallback_active": False,
+            "warning": None,
+            "last_successful_health_check": datetime.now(timezone.utc).isoformat(),
+            "pool": {"pool_pre_ping": True, "mode": "sqlite"},
+        },
     }
 
 
 def get_admin_analytics(connection: sqlite3.Connection) -> dict[str, Any]:
     """Calculate genuine SQL Admin Dashboard metrics without artificial floors or synthetic latencies."""
+    from datetime import datetime, timezone
+
     total_users_row = connection.execute("SELECT COUNT(*) AS c FROM users").fetchone()
     total_users = int(total_users_row["c"]) if total_users_row else 0
 
@@ -638,23 +858,25 @@ def get_admin_analytics(connection: sqlite3.Connection) -> dict[str, Any]:
         p95_idx = min(len(lat_rows) - 1, int(0.95 * (len(lat_rows) - 1)))
         p95_ms = round(lat_rows[p95_idx], 2)
         err_pct = round((err_cnt / len(lat_rows)) * 100.0, 2)
-        up_pct = round(max(0.0, ((len(lat_rows) - err_cnt) / len(lat_rows)) * 100.0), 2)
+        non_5xx_pct = round(max(0.0, ((len(lat_rows) - err_cnt) / len(lat_rows)) * 100.0), 2)
         api_perf = {
             "avg_response_time_ms": avg_ms,
             "p95_response_time_ms": p95_ms,
             "error_rate_pct": err_pct,
-            "uptime_pct": up_pct,
+            "non_5xx_rate_pct": non_5xx_pct,
             "status": "Optimal" if err_pct < 5.0 else "Degraded",
             "sample_count": len(lat_rows),
+            "metrics_note": "Measured local latency & non-5xx rate from persisted api_logs.",
         }
     else:
         api_perf = {
             "avg_response_time_ms": None,
             "p95_response_time_ms": None,
             "error_rate_pct": None,
-            "uptime_pct": None,
+            "non_5xx_rate_pct": None,
             "status": "No data yet",
             "sample_count": 0,
+            "metrics_note": "No invocations logged yet.",
         }
 
     return {
@@ -669,8 +891,13 @@ def get_admin_analytics(connection: sqlite3.Connection) -> dict[str, Any]:
         "api_performance": api_perf,
         "database_status": {
             "backend": "sqlite",
+            "provider": "SQLite (Local)",
+            "status": "Connected",
+            "healthy": True,
             "fallback_active": False,
             "warning": None,
+            "last_successful_health_check": datetime.now(timezone.utc).isoformat(),
+            "pool": {"pool_pre_ping": True, "mode": "sqlite"},
         },
     }
 

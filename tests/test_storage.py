@@ -144,10 +144,13 @@ def test_six_database_entities_stored_and_retrieved(tmp_path: Path):
     assert len(entities["reports"]) >= 1
     assert entities["reports"][0]["username"] == "Dev User"
 
-    # Privacy-filtered retrieval masks raw reflection text
+    # Privacy-filtered retrieval omits raw employee reflection rows & anonymizes non-admin audits under k>=5
     redacted = get_all_database_entities(connection, redact_private_text=True)
-    assert "Sprint retrospective" not in redacted["journal_entries"][0]["journal_text"]
-    assert "Redacted" in redacted["journal_entries"][0]["journal_text"]
+    assert redacted["journal_entries"] == []
+    assert redacted["reports"] == []
+    assert redacted["recommendations"] == []
+    assert redacted["audit_trails"][0]["username"] == "Employee (Anonymized)"
+    assert redacted["audit_trails"][0]["user_id"] is None
 
     connection.close()
 

@@ -591,6 +591,7 @@ def analysis_report_from_dict(data: dict[str, Any]) -> AnalysisReport:
         dominant_emotion=data.get("dominant_emotion", "neutral"),
         emotion_scores=data.get("emotion_scores", {}),
         recommendations=data.get("recommendations", {}),
+        recommendation_id=data.get("recommendation_id"),
     )
 
 
@@ -708,12 +709,25 @@ def submit_feedback(
 
     from .storage import connect_database, save_api_log, save_audit_trail, save_user_feedback
 
+    decision = str(accepted_or_rejected or "").strip().lower()
+    if decision not in {"accepted", "rejected"}:
+        raise ApiError("Feedback decision must be 'accepted' or 'rejected'.")
+
     t0 = time.perf_counter()
     conn = connect_database()
     try:
-        decision = str(accepted_or_rejected or "accepted").lower()
-        fb_id = save_user_feedback(conn, recommendation_id, report_data, decision)
         uid = _get_current_user_id()
+        if recommendation_id is not None:
+            rec_row = conn.execute(
+                "SELECT id, user_id FROM recommendations WHERE id = ?",
+                (int(recommendation_id),),
+            ).fetchone()
+            if rec_row is None:
+                raise ApiError("Recommendation not found.")
+            if rec_row["user_id"] != uid:
+                raise ApiError("You cannot submit feedback for another user's recommendation.")
+
+        fb_id = save_user_feedback(conn, recommendation_id, report_data, decision)
         uname = "Team Member"
         try:
             import streamlit as st
@@ -740,6 +754,26 @@ def submit_feedback(
         conn.close()
 
 
+def get_database_health(token: str | None = None) -> dict[str, Any]:
+    """Retrieve sanitized database connection health status without exposing credentials."""
+    del token
+    if is_api_available():
+        return _request("GET", "/health/database")
+    from .storage import connect_database, get_admin_analytics as get_storage_admin_analytics
+
+    conn = connect_database()
+    try:
+        return get_storage_admin_analytics(conn).get("database_status") or {
+            "backend": "sqlite",
+            "provider": "SQLite (Local)",
+            "status": "Connected",
+            "healthy": True,
+            "fallback_active": False,
+        }
+    finally:
+        conn.close()
+
+
 def get_database_entities(token: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """Retrieve privacy-filtered database entities (Administrator required)."""
     if is_api_available():
@@ -752,6 +786,24 @@ def get_database_entities(token: str | None = None) -> dict[str, list[dict[str, 
     try:
         res = get_all_database_entities(conn, redact_private_text=True)
         save_api_log(conn, "GET", "/database/entities", 200, max(0.1, (time.perf_counter() - t0) * 1000.0))
+        return res
+    finally:
+        conn.close()
+
+
+def get_admin_overview(token: str | None = None) -> dict[str, Any]:
+    """Retrieve k>=5 anonymized department & feedback aggregates (Administrator required)."""
+    if is_api_available():
+        return _request("GET", "/admin/overview", token=token)
+    _require_local_admin(token)
+    from .storage import connect_database, save_api_log
+    from .storage import get_admin_overview as get_storage_admin_overview
+
+    t0 = time.perf_counter()
+    conn = connect_database()
+    try:
+        res = get_storage_admin_overview(conn)
+        save_api_log(conn, "GET", "/admin/overview", 200, max(0.1, (time.perf_counter() - t0) * 1000.0))
         return res
     finally:
         conn.close()

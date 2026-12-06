@@ -10,6 +10,7 @@ import threading
 import time
 from collections import deque
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ from wellness.wellness_tools import get_cognitive_reframes, get_guided_exercises
 from wellness.yoga import get_all_yoga_remedies, get_yoga_remedy_for_emotion
 
 from . import database as api_database
-from .database import create_tables, get_database_status, get_session
+from .database import check_database_health, create_tables, get_database_status, get_session
 from .models import (
     ApiLog,
     AuditTrail,
@@ -55,7 +56,6 @@ from .schemas import (
     FeedbackRequest,
     FeedbackResponse,
     HistoryResponse,
-    JournalEntryResponse,
     LoginRequest,
     MessageResponse,
     MoodFoodPlanRequest,
@@ -73,6 +73,7 @@ from .security import (
     current_user,
     hash_password,
     issue_session,
+    login_rate_limiter,
     normalize_role,
     require_admin,
     token_digest,
@@ -81,6 +82,8 @@ from .security import (
 
 logger = logging.getLogger(__name__)
 
+K_ANONYMITY_MIN = 5
+_service_started_at = time.monotonic()
 _telemetry_lock = threading.Lock()
 _latency_samples_ms: deque[float] = deque(maxlen=500)
 _total_requests = 0
@@ -126,6 +129,14 @@ async def lifespan(app: FastAPI):
             _bootstrap_admin_accounts()
         except Exception as exc:
             logger.error("Database initialization failed during startup: %s", exc)
+            # In production, a database failure at startup is fatal — do not serve traffic
+            # against a broken or missing database.
+            from .database import is_production_runtime
+            if is_production_runtime():
+                raise RuntimeError(
+                    f"Fatal: database initialization failed in production. "
+                    f"Refusing to start. Original error: {exc}"
+                ) from exc
     # Eagerly warm up NLP transformer and VADER in a background daemon thread (skip during pytest)
     import sys
     if not ("pytest" in sys.modules or os.getenv("TESTING") == "1"):
@@ -177,12 +188,44 @@ async def track_api_telemetry(request: Request, call_next):
                 pass
 
 
+def _allowed_cors_origins() -> list[str]:
+    """Return configured explicit CORS origins; wildcard origins are never enabled with credentials."""
+    raw = os.getenv("CORS_ALLOWED_ORIGINS", "")
+    parsed = [
+        origin.strip().rstrip("/")
+        for origin in raw.replace(";", ",").split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]
+    if parsed:
+        return parsed
+    defaults = [
+        "http://localhost:8501",
+        "http://127.0.0.1:8501",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "https://equimind.streamlit.app",
+    ]
+    frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if frontend_url and frontend_url != "*" and frontend_url not in defaults:
+        defaults.append(frontend_url)
+    return defaults
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        first_hop = forwarded.split(",", 1)[0].strip()
+        if first_hop:
+            return first_hop
+    return request.client.host if request.client else "unknown"
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_cors_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 MAX_UPLOAD_BYTES = 2_000_000
 
@@ -203,13 +246,18 @@ def root() -> dict[str, str]:
 
 
 @app.get("/health", tags=["service"])
-def health(db: Session = Depends(get_session)) -> dict[str, Any]:
-    db_stat = get_database_status()
-    try:
-        db.execute(select(func.count()).select_from(User)).scalar_one()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Database is unavailable.") from exc
-    payload: dict[str, Any] = {"status": "ok", "database": "connected"}
+def health() -> dict[str, Any]:
+    ok, db_stat = check_database_health()
+    if not ok:
+        raise HTTPException(status_code=503, detail="Database is unavailable.")
+    payload: dict[str, Any] = {
+        "status": "ok",
+        "database": "connected",
+        "backend": db_stat.get("backend"),
+        "provider": db_stat.get("provider"),
+        "last_successful_health_check": db_stat.get("last_successful_health_check"),
+        "last_health_check_ms": db_stat.get("last_health_check_ms"),
+    }
     if db_stat.get("fallback_active") and db_stat.get("warning"):
         payload["fallback_active"] = True
         payload["warning"] = db_stat["warning"]
@@ -217,13 +265,12 @@ def health(db: Session = Depends(get_session)) -> dict[str, Any]:
 
 
 @app.get("/health/database", tags=["service"])
-def database_health(db: Session = Depends(get_session)) -> dict[str, Any]:
-    """Inspect active database backend and fallback health status."""
-    try:
-        db.execute(select(func.count()).select_from(User)).scalar_one()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Database is unavailable.") from exc
-    return get_database_status()
+def database_health() -> dict[str, Any]:
+    """Inspect active database backend, pool specification, and health timestamp without credentials."""
+    ok, db_stat = check_database_health()
+    if not ok:
+        raise HTTPException(status_code=503, detail="Database is unavailable.")
+    return db_stat
 
 
 def _log_audit(
@@ -285,22 +332,34 @@ def register(payload: RegisterRequest, db: Session = Depends(get_session)) -> Au
             status_code=409, detail="An account with that email already exists."
         ) from exc
     db.refresh(user)
-    _log_audit(db, user, "USER_REGISTER", f"Registered employee account ({email})")
+    _log_audit(db, user, "USER_REGISTER", f"Registered {assigned_role} account")
     return _auth_response(db, user)
 
 
 @app.post("/auth/login", response_model=AuthResponse, tags=["auth"])
-def login(payload: LoginRequest, db: Session = Depends(get_session)) -> AuthResponse:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_session)) -> AuthResponse:
     email = str(payload.email).strip().lower()
+    rate_key = f"{_client_ip(request)}:{email}"
+    retry_after = login_rate_limiter.check_allowed(rate_key)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Please wait and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash):
+        login_rate_limiter.record_failure(rate_key)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    login_rate_limiter.reset(rate_key)
     if email in admin_email_allowlist() and normalize_role(user.role) != "admin":
         user.role = "admin"
         db.commit()
         db.refresh(user)
     login_action = "ADMIN_LOGIN" if normalize_role(user.role) == "admin" else "USER_LOGIN"
-    _log_audit(db, user, login_action, f"Signed in via authenticated session ({email})")
+    _log_audit(db, user, login_action, f"Signed in via authenticated session ({normalize_role(user.role)})")
     return _auth_response(db, user)
 
 
@@ -634,9 +693,19 @@ def team_burnout_risk_endpoint(
     """Calculate aggregated Team Burnout Risk Score and Resilience Index (Admin only)."""
     del user
     entries = payload.entries
+    is_synthetic = False
     if not entries:
         entries = generate_synthetic_team_data(days=payload.days, team_size=payload.team_size, scenario=payload.scenario)
-    return calculate_team_burnout_risk(entries)
+        is_synthetic = True
+    result = calculate_team_burnout_risk(entries)
+    result["data_source"] = (
+        "SIMULATED — demo data generated for display purposes only. "
+        "These scores do NOT reflect real employee wellness data."
+        if is_synthetic
+        else "live"
+    )
+    result["is_simulated"] = is_synthetic
+    return result
 
 
 @app.get("/wellness/food-plan/{emotion}", tags=["nutrition"])
@@ -703,45 +772,63 @@ def get_recommend_by_emotion_endpoint(
     return generate_recommendations(emotion.lower(), SentimentLabel.NEUTRAL, 0.0, "")
 
 
-def _measured_api_performance() -> dict[str, Any]:
+def _measured_api_performance(db: Session | None = None) -> dict[str, Any]:
     with _telemetry_lock:
         samples = list(_latency_samples_ms)
         total = _total_requests
         errors = _error_5xx_count
+    if (not samples or total <= 0) and db is not None:
+        persisted = db.execute(select(ApiLog.latency_ms, ApiLog.status_code)).all()
+        if persisted:
+            samples = [float(r.latency_ms) for r in persisted]
+            total = len(persisted)
+            errors = sum(1 for r in persisted if int(r.status_code) >= 500)
+
+    proc_uptime_s = round(max(0.0, time.monotonic() - _service_started_at), 1)
     if not samples or total <= 0:
         return {
             "avg_response_time_ms": None,
             "p95_response_time_ms": None,
             "error_rate_pct": None,
-            "uptime_pct": None,
+            "non_5xx_rate_pct": None,
+            "process_uptime_seconds": proc_uptime_s,
             "status": "No data yet",
             "sample_count": 0,
+            "metrics_note": "No tracked API requests recorded yet; infrastructure uptime requires external monitoring.",
         }
     samples.sort()
     avg_ms = round(sum(samples) / len(samples), 2)
     p95_idx = min(len(samples) - 1, int(0.95 * (len(samples) - 1)))
     p95_ms = round(samples[p95_idx], 2)
     err_pct = round((errors / total) * 100.0, 2)
-    avail_pct = round(max(0.0, ((total - errors) / total) * 100.0), 2)
+    non_5xx_pct = round(max(0.0, ((total - errors) / total) * 100.0), 2)
     return {
         "avg_response_time_ms": avg_ms,
         "p95_response_time_ms": p95_ms,
         "error_rate_pct": err_pct,
-        "uptime_pct": avail_pct,
+        "non_5xx_rate_pct": non_5xx_pct,
+        "process_uptime_seconds": proc_uptime_s,
         "status": "Optimal" if err_pct < 5.0 else "Degraded",
         "sample_count": total,
+        "metrics_note": "Measured API latency and non-5xx HTTP response rate; external host uptime requires external monitoring.",
     }
 
 
 def _redact_report_payload(payload: dict[str, Any] | None) -> dict[str, Any]:
-    """Strip raw private reflection text fields while retaining aggregated telemetry attributes."""
+    """Strip raw private reflection text and identifying keys from organizational payloads."""
     if not isinstance(payload, dict):
         return {}
     cleaned = dict(payload)
-    for secret_key in ("original_text", "cleaned_text", "processed_text", "vader_input_text"):
+    for secret_key in ("original_text", "cleaned_text", "processed_text", "vader_input_text", "comment", "notes"):
         if secret_key in cleaned:
             cleaned[secret_key] = "[Redacted]"
     return cleaned
+
+
+def _coarsen_date_iso(ts: datetime | None) -> str:
+    if ts is None:
+        return ""
+    return f"{ts.date().isoformat()}T00:00:00+00:00"
 
 
 @app.get("/admin/analytics", tags=["admin"])
@@ -774,8 +861,41 @@ def admin_analytics_endpoint(
         "rejected_recommendations": int(rejected),
         "total_feedback": int(total_fb),
         "acceptance_rate": acceptance_rate,
-        "api_performance": _measured_api_performance(),
+        "api_performance": _measured_api_performance(db),
         "database_status": get_database_status(),
+    }
+
+
+def _aggregate_mood_bucket(logs_bucket: list[MoodLog]) -> dict[str, Any]:
+    distinct_users = len({log.user_id for log in logs_bucket if log.user_id is not None})
+    suppressed = distinct_users < K_ANONYMITY_MIN
+    if suppressed:
+        return {
+            "distinct_users": distinct_users,
+            "total_checkins": len(logs_bucket),
+            "suppressed": True,
+            "suppression_reason": f"Suppressed for k-anonymity (minimum {K_ANONYMITY_MIN} unique contributors required).",
+            "avg_compound_score": None,
+            "sentiment_counts": {},
+            "emotion_counts": {},
+        }
+    sentiment_counts: dict[str, int] = {}
+    emotion_counts: dict[str, int] = {}
+    comp_total = 0.0
+    for log in logs_bucket:
+        s_lbl = str(log.sentiment_label or "neutral").lower()
+        e_lbl = str(log.dominant_emotion or "neutral").lower()
+        sentiment_counts[s_lbl] = sentiment_counts.get(s_lbl, 0) + 1
+        emotion_counts[e_lbl] = emotion_counts.get(e_lbl, 0) + 1
+        comp_total += float(log.compound_score or 0.0)
+    return {
+        "distinct_users": distinct_users,
+        "total_checkins": len(logs_bucket),
+        "suppressed": False,
+        "suppression_reason": None,
+        "avg_compound_score": round(comp_total / len(logs_bucket), 3) if logs_bucket else None,
+        "sentiment_counts": sentiment_counts,
+        "emotion_counts": emotion_counts,
     }
 
 
@@ -784,7 +904,7 @@ def admin_privacy_filtered_overview(
     db: Session = Depends(get_session),
     user: User = Depends(require_admin),
 ) -> dict[str, Any]:
-    """Return privacy-filtered aggregated organizational telemetry without raw reflection text or PII."""
+    """Return strict k>=5 anonymized department & feedback aggregates without user-level records or text."""
     del user
     users = db.scalars(select(User)).all()
     logs = db.scalars(select(MoodLog).order_by(MoodLog.created_at.desc())).all()
@@ -796,7 +916,7 @@ def admin_privacy_filtered_overview(
         if isinstance(prof, dict) and prof.get("department"):
             user_dept[u.id] = str(prof["department"])
 
-    records = []
+    dept_buckets: dict[str, list[MoodLog]] = {}
     for log in logs:
         src = log.source_name or ""
         dept = user_dept.get(log.user_id, "General")
@@ -804,29 +924,55 @@ def admin_privacy_filtered_overview(
             parsed = src.split("[", 1)[1].split("]", 1)[0].strip()
             if parsed:
                 dept = parsed
-        records.append({
-            "department": dept,
-            "dominant_emotion": log.dominant_emotion,
-            "sentiment_label": log.sentiment_label,
-            "compound_score": float(log.compound_score),
-            "created_at": log.created_at.isoformat() if log.created_at else "",
-        })
+        dept_buckets.setdefault(dept, []).append(log)
 
-    feedback_summary = []
-    for fb in feedback_rows[:50]:
+    department_aggregates = [
+        {"department": dept, **_aggregate_mood_bucket(bucket)}
+        for dept, bucket in sorted(dept_buckets.items())
+    ]
+
+    fb_distinct_users = {fb.user_id for fb in feedback_rows if fb.user_id is not None}
+    fb_suppressed = len(fb_distinct_users) < K_ANONYMITY_MIN
+    acc_n = 0
+    rej_n = 0
+    grouped_fb: dict[tuple[str, str], int] = {}
+    for fb in feedback_rows:
+        dec = str(fb.accepted_or_rejected or "").lower()
+        if dec == "accepted":
+            acc_n += 1
+        elif dec == "rejected":
+            rej_n += 1
         rd = fb.report_data if isinstance(fb.report_data, dict) else {}
-        feedback_summary.append({
-            "decision": fb.accepted_or_rejected,
-            "department": str(rd.get("department", "General")),
-            "practice": str(rd.get("title") or rd.get("practice") or "Personalized Care Plan"),
-            "decline_reason": rd.get("decline_reason", "") if fb.accepted_or_rejected == "rejected" else "",
-            "timestamp": fb.timestamp.isoformat() if fb.timestamp else "",
-        })
+        practice = str(rd.get("title") or rd.get("practice") or "Care Suggestion")
+        grouped_fb[(practice, dec)] = grouped_fb.get((practice, dec), 0) + 1
+
+    fb_items = (
+        [
+            {"practice": practice, "decision": decision, "count": count}
+            for (practice, decision), count in sorted(grouped_fb.items(), key=lambda x: x[1], reverse=True)
+            if count >= K_ANONYMITY_MIN
+        ]
+        if not fb_suppressed
+        else []
+    )
 
     return {
         "total_users": len(users),
-        "records": records,
-        "feedback_summary": feedback_summary,
+        "k_anonymity_min": K_ANONYMITY_MIN,
+        "overall_aggregate": _aggregate_mood_bucket(logs),
+        "department_aggregates": department_aggregates,
+        "feedback_aggregate": {
+            "total_decisions": acc_n + rej_n,
+            "accepted": acc_n,
+            "rejected": rej_n,
+            "suppressed": fb_suppressed,
+            "suppression_reason": (
+                f"Individual practice breakdown suppressed until >= {K_ANONYMITY_MIN} unique feedback contributors."
+                if fb_suppressed
+                else None
+            ),
+            "items": fb_items,
+        },
         "database_status": get_database_status(),
     }
 
@@ -891,12 +1037,28 @@ def submit_feedback(
     db: Session = Depends(get_session),
     user: User = Depends(current_user),
 ) -> FeedbackResponse:
-    """Store user feedback for recommendations (accepted/rejected status)."""
-    decision = payload.accepted_or_rejected.lower()
+    """Store validated user feedback for recommendations after verifying recommendation ownership."""
+    decision = payload.accepted_or_rejected.strip().lower()
+    if payload.recommendation_id is not None:
+        rec = db.scalar(select(Recommendation).where(Recommendation.id == payload.recommendation_id))
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Recommendation not found.")
+        if rec.user_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot submit feedback for another user's recommendation.",
+            )
+
+    raw_rd = payload.report_data if isinstance(payload.report_data, dict) else {}
+    safe_rd: dict[str, Any] = {}
+    for allowed_key in ("title", "practice", "category", "dominant_emotion", "decline_reason", "department", "comment"):
+        if allowed_key in raw_rd and raw_rd[allowed_key] is not None:
+            safe_rd[allowed_key] = str(raw_rd[allowed_key])[:300]
+
     feedback_record = UserFeedback(
         recommendation_id=payload.recommendation_id,
         user_id=user.id,
-        report_data=payload.report_data,
+        report_data=safe_rd,
         accepted_or_rejected=decision,
         timestamp=utc_now(),
     )
@@ -904,7 +1066,7 @@ def submit_feedback(
     db.commit()
     db.refresh(feedback_record)
     action_code = "RECOMMENDATION_ACCEPT" if decision == "accepted" else "RECOMMENDATION_REJECT"
-    rec_title = str((payload.report_data or {}).get("title") or "Care suggestion")
+    rec_title = str(safe_rd.get("title") or "Care suggestion")
     _log_audit(db, user, action_code, f"{decision}: {rec_title}")
     return FeedbackResponse(
         id=feedback_record.id,
@@ -921,82 +1083,100 @@ def get_all_database_entities(
     db: Session = Depends(get_session),
     user: User = Depends(require_admin),
 ) -> DatabaseEntitiesResponse:
-    """Retrieve privacy-filtered entity metadata for verified administrators (raw reflection text redacted)."""
+    """Return user role directory plus strictly anonymized & k>=5 suppressed organizational entities."""
     del user
     users_rows = db.scalars(select(User).order_by(User.id.asc())).all()
-    journals_rows = db.scalars(select(JournalEntry).order_by(JournalEntry.id.desc())).all()
     rec_rows = db.scalars(select(Recommendation).order_by(Recommendation.id.desc())).all()
     audit_rows = db.scalars(select(AuditTrail).order_by(AuditTrail.id.desc())).all()
     feedback_rows = db.scalars(select(UserFeedback).order_by(UserFeedback.id.desc())).all()
     reports_rows = db.scalars(select(ReportRecord).order_by(ReportRecord.id.desc())).all()
 
+    rec_distinct = len({r.user_id for r in rec_rows if r.user_id is not None})
+    fb_distinct = len({f.user_id for f in feedback_rows if f.user_id is not None})
+    rep_distinct = len({rep.user_id for rep in reports_rows if rep.user_id is not None})
+
+    anonymized_audits = []
+    for a in audit_rows:
+        act = str(getattr(a, "action", "JOURNAL_ANALYSIS") or "JOURNAL_ANALYSIS")
+        is_admin_act = act in {"ADMIN_LOGIN", "ADMIN_ROLE_UPDATE"}
+        anonymized_audits.append(
+            AuditTrailResponse(
+                id=a.id,
+                user_id=None,
+                username=a.username if is_admin_act else "Employee (Anonymized)",
+                action=act,
+                journal_id=None,
+                recommendation=(
+                    a.recommendation
+                    if is_admin_act or act.startswith("RECOMMENDATION_") or act == "JOURNAL_ANALYSIS"
+                    else act.replace("_", " ").title()
+                ),
+                timestamp=a.timestamp if is_admin_act else a.timestamp.replace(hour=0, minute=0, second=0, microsecond=0),
+            )
+        )
+
     return DatabaseEntitiesResponse(
+        # Role-only directory: names and emails are removed to protect employee PII.
+        # Administrators can see role distribution without accessing individual identities.
         users=[
             UserInfoResponse(
                 id=u.id,
-                name=u.name,
-                email=u.email,
+                name="[Redacted]",
+                email="[Redacted]",
                 role=normalize_role(getattr(u, "role", None)),
-                profile_details=u.profile_details or {},
-                created_at=u.created_at,
+                profile_details={},
+                created_at=u.created_at.replace(hour=0, minute=0, second=0, microsecond=0),
             )
             for u in users_rows
         ],
-        journal_entries=[
-            JournalEntryResponse(
-                id=j.id,
-                user_id=j.user_id,
-                journal_text=f"[Redacted private reflection · {len((j.journal_text or '').split())} words]",
-                timestamp=j.timestamp,
-            )
-            for j in journals_rows
-        ],
-        recommendations=[
-            RecommendationRecordResponse(
-                id=r.id,
-                user_id=r.user_id,
-                title=r.title,
-                category=r.category,
-                urgency=r.urgency,
-                summary=r.summary,
-                report_data=_redact_report_payload(r.report_data),
-                created_at=r.created_at,
-            )
-            for r in rec_rows
-        ],
-        audit_trails=[
-            AuditTrailResponse(
-                id=a.id,
-                user_id=a.user_id,
-                username=a.username,
-                action=getattr(a, "action", "JOURNAL_ANALYSIS"),
-                journal_id=a.journal_id,
-                recommendation=a.recommendation,
-                timestamp=a.timestamp,
-            )
-            for a in audit_rows
-        ],
-        user_feedback=[
-            FeedbackResponse(
-                id=f.id,
-                recommendation_id=f.recommendation_id,
-                user_id=f.user_id,
-                report_data=f.report_data or {},
-                accepted_or_rejected=f.accepted_or_rejected,
-                timestamp=f.timestamp,
-            )
-            for f in feedback_rows
-        ],
-        reports=[
-            ReportRecordResponse(
-                id=rep.id,
-                user_id=rep.user_id,
-                username=rep.username,
-                timestamp=rep.timestamp,
-                report_data=_redact_report_payload(rep.report_data),
-            )
-            for rep in reports_rows
-        ],
+        journal_entries=[],
+        recommendations=(
+            [
+                RecommendationRecordResponse(
+                    id=r.id,
+                    user_id=None,
+                    title=r.title,
+                    category=r.category,
+                    urgency=r.urgency,
+                    summary=r.summary,
+                    report_data=_redact_report_payload(r.report_data),
+                    created_at=r.created_at.replace(hour=0, minute=0, second=0, microsecond=0),
+                )
+                for r in rec_rows
+            ]
+            if rec_distinct >= K_ANONYMITY_MIN
+            else []
+        ),
+        audit_trails=anonymized_audits,
+        user_feedback=(
+            [
+                FeedbackResponse(
+                    id=f.id,
+                    recommendation_id=None,
+                    user_id=None,
+                    report_data=_redact_report_payload(f.report_data),
+                    accepted_or_rejected=f.accepted_or_rejected,
+                    timestamp=f.timestamp.replace(hour=0, minute=0, second=0, microsecond=0),
+                )
+                for f in feedback_rows
+            ]
+            if fb_distinct >= K_ANONYMITY_MIN
+            else []
+        ),
+        reports=(
+            [
+                ReportRecordResponse(
+                    id=rep.id,
+                    user_id=None,
+                    username="Anonymous Member",
+                    timestamp=rep.timestamp.replace(hour=0, minute=0, second=0, microsecond=0),
+                    report_data=_redact_report_payload(rep.report_data),
+                )
+                for rep in reports_rows
+            ]
+            if rep_distinct >= K_ANONYMITY_MIN
+            else []
+        ),
     )
 
 

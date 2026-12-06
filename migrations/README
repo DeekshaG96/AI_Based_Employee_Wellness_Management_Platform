@@ -1,0 +1,52 @@
+MoodMentor / EquiMind — Alembic database migrations
+=====================================================
+
+This directory contains Alembic migration scripts that manage the PostgreSQL
+schema in a safe, versioned, and reproducible way.
+
+## Quickstart
+
+```bash
+# Apply all pending migrations to the database
+alembic upgrade head
+
+# Check current migration state
+alembic current
+
+# Generate a new migration after changing wellness_api/models.py
+alembic revision --autogenerate -m "describe your change"
+
+# Roll back the last migration
+alembic downgrade -1
+
+# Generate SQL-only scripts (no live connection needed)
+alembic upgrade head --sql
+```
+
+## Environment
+
+Set DATABASE_URL before running any alembic command:
+
+```bash
+export DATABASE_URL=postgresql+psycopg://user:password@host/dbname
+alembic upgrade head
+```
+
+Alembic reads DATABASE_URL from the environment at runtime.
+Never hardcode credentials in alembic.ini or migration scripts.
+
+## Migration workflow
+
+1. Edit wellness_api/models.py to add or change a column/table.
+2. Run: alembic revision --autogenerate -m "short description"
+3. Review the generated file in migrations/versions/.
+4. Run: alembic upgrade head
+5. Commit both the model change and the migration script together.
+
+## Why Alembic instead of create_all()?
+
+SQLAlchemy's Base.metadata.create_all() only creates missing tables — it never
+alters existing ones.  Alembic generates precise ALTER TABLE / ADD COLUMN /
+CREATE INDEX statements that apply safely to production databases without data
+loss and with full rollback support.
+
