@@ -2548,51 +2548,158 @@ def render_landing_hero_3d() -> str:
 
         var masterGroup = new THREE.Group();
 
-        // 1. Smooth Muted-Sage Ceramic Breathing Orb
-        var orbGeo = new THREE.SphereGeometry(0.92, 48, 48);
-        var orbMat = new THREE.MeshStandardMaterial({
-          color: 0x6b8f71,
-          roughness: 0.44,
-          metalness: 0.04
-        });
-        var crystalMesh = new THREE.Mesh(orbGeo, orbMat);
-        masterGroup.add(crystalMesh);
+        // Materials in Warm Ivory, Muted Sage & Forest Green
+        var skinMat = new THREE.MeshStandardMaterial({ color: 0xf3e8d8, roughness: 0.55, metalness: 0.02 });
+        var hairMat = new THREE.MeshStandardMaterial({ color: 0x294437, roughness: 0.6, metalness: 0.04 });
+        var robeMat = new THREE.MeshStandardMaterial({ color: 0x6b8f71, roughness: 0.52, metalness: 0.04 });
+        var robeTrimMat = new THREE.MeshStandardMaterial({ color: 0x42634e, roughness: 0.5, metalness: 0.05 });
+        var cushionMat = new THREE.MeshStandardMaterial({ color: 0xdce6da, roughness: 0.65, metalness: 0.02 });
 
-        // 2. Subtle Warm-Ivory & Forest-Green Orbit Rings
+        var bodyGroup = new THREE.Group();
+        bodyGroup.position.y = -0.18;
+        masterGroup.add(bodyGroup);
+
+        // 1. Meditation Cushion (Zafu)
+        var cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 0.22, 36), cushionMat);
+        cushion.position.y = -0.78;
+        bodyGroup.add(cushion);
+        var cushionRim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 16, 48), cushionMat);
+        cushionRim.rotation.x = Math.PI / 2;
+        cushionRim.position.y = -0.74;
+        bodyGroup.add(cushionRim);
+
+        // 2. Crossed Lotus Legs & Knees
+        var legGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.92, 20);
+        var leftLeg = new THREE.Mesh(legGeo, robeTrimMat);
+        leftLeg.rotation.z = 1.32;
+        leftLeg.rotation.y = 0.35;
+        leftLeg.position.set(-0.36, -0.58, 0.20);
+        bodyGroup.add(leftLeg);
+
+        var rightLeg = new THREE.Mesh(legGeo, robeTrimMat);
+        rightLeg.rotation.z = -1.32;
+        rightLeg.rotation.y = -0.35;
+        rightLeg.position.set(0.36, -0.58, 0.20);
+        bodyGroup.add(rightLeg);
+
+        var kneeGeo = new THREE.SphereGeometry(0.17, 20, 20);
+        var leftKnee = new THREE.Mesh(kneeGeo, robeTrimMat);
+        leftKnee.position.set(-0.72, -0.60, 0.30);
+        bodyGroup.add(leftKnee);
+        var rightKnee = new THREE.Mesh(kneeGeo, robeTrimMat);
+        rightKnee.position.set(0.72, -0.60, 0.30);
+        bodyGroup.add(rightKnee);
+
+        // 3. Torso & Shoulders (Breath-animated group)
+        var torsoGroup = new THREE.Group();
+        bodyGroup.add(torsoGroup);
+
+        var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.36, 0.88, 28), robeMat);
+        torso.position.y = -0.14;
+        torsoGroup.add(torso);
+
+        var shoulderBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 20), robeMat);
+        shoulderBar.rotation.z = Math.PI / 2;
+        shoulderBar.position.y = 0.24;
+        torsoGroup.add(shoulderBar);
+
+        var leftShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 20), robeMat);
+        leftShoulder.position.set(-0.36, 0.24, 0);
+        torsoGroup.add(leftShoulder);
+        var rightShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 20), robeMat);
+        rightShoulder.position.set(0.36, 0.24, 0);
+        torsoGroup.add(rightShoulder);
+
+        // 4. Arms & Hands Resting in Chin-Mudra on Knees
+        var upperArmGeo = new THREE.CylinderGeometry(0.095, 0.085, 0.48, 16);
+        var leftUpper = new THREE.Mesh(upperArmGeo, robeMat);
+        leftUpper.position.set(-0.46, -0.02, 0.06);
+        leftUpper.rotation.z = -0.35;
+        leftUpper.rotation.x = 0.2;
+        torsoGroup.add(leftUpper);
+
+        var rightUpper = new THREE.Mesh(upperArmGeo, robeMat);
+        rightUpper.position.set(0.46, -0.02, 0.06);
+        rightUpper.rotation.z = 0.35;
+        rightUpper.rotation.x = 0.2;
+        torsoGroup.add(rightUpper);
+
+        var forearmGeo = new THREE.CylinderGeometry(0.08, 0.068, 0.44, 16);
+        var leftForearm = new THREE.Mesh(forearmGeo, skinMat);
+        leftForearm.position.set(-0.62, -0.36, 0.20);
+        leftForearm.rotation.z = -0.45;
+        leftForearm.rotation.x = 0.55;
+        torsoGroup.add(leftForearm);
+
+        var rightForearm = new THREE.Mesh(forearmGeo, skinMat);
+        rightForearm.position.set(0.62, -0.36, 0.20);
+        rightForearm.rotation.z = 0.45;
+        rightForearm.rotation.x = 0.55;
+        torsoGroup.add(rightForearm);
+
+        var handGeo = new THREE.SphereGeometry(0.085, 16, 16);
+        var leftHand = new THREE.Mesh(handGeo, skinMat);
+        leftHand.position.set(-0.70, -0.48, 0.32);
+        torsoGroup.add(leftHand);
+        var rightHand = new THREE.Mesh(handGeo, skinMat);
+        rightHand.position.set(0.70, -0.48, 0.32);
+        torsoGroup.add(rightHand);
+
+        // 5. Neck, Head, Topknot Bun & Peaceful Closed Eyes
+        var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.18, 20), skinMat);
+        neck.position.y = 0.38;
+        bodyGroup.add(neck);
+
+        var headGroup = new THREE.Group();
+        headGroup.position.y = 0.64;
+        bodyGroup.add(headGroup);
+
+        var head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 32, 32), skinMat);
+        headGroup.add(head);
+
+        var hairCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 28, 24, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          hairMat
+        );
+        hairCap.rotation.x = -0.18;
+        headGroup.add(hairCap);
+
+        var bun = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 20), hairMat);
+        bun.position.set(0, 0.29, -0.05);
+        headGroup.add(bun);
+
+        var eyeGeo = new THREE.TorusGeometry(0.038, 0.008, 8, 16, Math.PI);
+        var leftEye = new THREE.Mesh(eyeGeo, hairMat);
+        leftEye.rotation.z = Math.PI;
+        leftEye.position.set(-0.088, 0.02, 0.25);
+        headGroup.add(leftEye);
+
+        var rightEye = new THREE.Mesh(eyeGeo, hairMat);
+        rightEye.rotation.z = Math.PI;
+        rightEye.position.set(0.088, 0.02, 0.25);
+        headGroup.add(rightEye);
+
+        // 6. Subtle Sage & Forest-Green Sanctuary Halo Behind the Meditator
         var haloGroup = new THREE.Group();
-        haloGroup.rotation.x = 1.18;
+        haloGroup.rotation.x = 1.25;
         scene.add(haloGroup);
 
-        var ring1Geo = new THREE.TorusGeometry(1.36, 0.016, 24, 96);
-        var ring1Mat = new THREE.MeshStandardMaterial({
-          color: 0x8aa88e,
-          roughness: 0.5,
-          metalness: 0.05,
-          transparent: true,
-          opacity: 0.72
-        });
-        var ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+        var ring1 = new THREE.Mesh(
+          new THREE.TorusGeometry(1.42, 0.015, 20, 96),
+          new THREE.MeshStandardMaterial({ color: 0x8aa88e, roughness: 0.5, transparent: true, opacity: 0.68 })
+        );
         haloGroup.add(ring1);
 
-        var ring2Geo = new THREE.TorusGeometry(1.56, 0.011, 24, 96);
-        var ring2Mat = new THREE.MeshStandardMaterial({
-          color: 0x294437,
-          roughness: 0.55,
-          metalness: 0.05,
-          transparent: true,
-          opacity: 0.35
-        });
-        var ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+        var ring2 = new THREE.Mesh(
+          new THREE.TorusGeometry(1.62, 0.010, 20, 96),
+          new THREE.MeshStandardMaterial({ color: 0x294437, roughness: 0.55, transparent: true, opacity: 0.30 })
+        );
         haloGroup.add(ring2);
 
-        // 3. Calm Warm-Ivory Pearl Accent
-        var satGeo = new THREE.SphereGeometry(0.068, 24, 24);
-        var satMat = new THREE.MeshStandardMaterial({
-          color: 0xfaf8f4,
-          roughness: 0.3,
-          metalness: 0.05
-        });
-        var satellite = new THREE.Mesh(satGeo, satMat);
+        var satellite = new THREE.Mesh(
+          new THREE.SphereGeometry(0.058, 20, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfaf8f4, roughness: 0.3 })
+        );
         masterGroup.add(satellite);
 
         scene.add(masterGroup);
@@ -2664,17 +2771,17 @@ def render_landing_hero_3d() -> str:
           var delta = clock.getDelta();
           var t = clock.getElapsedTime();
 
-          var breathScale = reducedMotion ? 1.0 : (1.0 + 0.035 * Math.sin(t * 0.85));
+          var breathScale = reducedMotion ? 1.0 : (1.0 + 0.025 * Math.sin(t * 0.85));
           if (isPulsing && !reducedMotion) {
             pulseTimer -= delta;
-            breathScale += 0.035 * Math.sin(t * 6);
-            orbMat.color.setHex(0x42634e);
+            breathScale += 0.025 * Math.sin(t * 6);
+            robeMat.color.setHex(0x42634e);
             if (pulseTimer <= 0) {
               isPulsing = false;
-              orbMat.color.setHex(0x6b8f71);
+              robeMat.color.setHex(0x6b8f71);
             }
           }
-          crystalMesh.scale.set(breathScale, breathScale, breathScale);
+          torsoGroup.scale.set(breathScale, 1.0 + (breathScale - 1.0) * 0.6, breathScale);
 
           if (!reducedMotion) {
             ring1.rotation.z += delta * 0.12;
@@ -2682,11 +2789,12 @@ def render_landing_hero_3d() -> str:
             var satAngle = t * 0.65;
             satellite.position.set(
               Math.cos(satAngle) * 1.42,
-              Math.sin(satAngle * 0.7) * 0.35,
+              Math.sin(satAngle * 0.7) * 0.28,
               Math.sin(satAngle) * 1.42
             );
-            masterGroup.position.y = Math.sin(t * 0.75) * 0.05;
-            masterGroup.rotation.y = curRotY + t * 0.10;
+            headGroup.rotation.x = Math.sin(t * 0.85) * 0.03;
+            masterGroup.position.y = Math.sin(t * 0.75) * 0.04;
+            masterGroup.rotation.y = curRotY + Math.sin(t * 0.25) * 0.18;
           } else {
             satellite.position.set(1.42, 0.15, 0.0);
             masterGroup.rotation.y = curRotY;
