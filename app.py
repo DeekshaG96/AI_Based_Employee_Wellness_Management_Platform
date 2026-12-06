@@ -10486,6 +10486,110 @@ def _render_admin_api_perf_view() -> None:
         st.rerun()
 
 
+def _render_overview_box_breath_html() -> str:
+    """Return a calm, zero-dependency 4-4-4-4 Box Breathing micro-pacer in warm ivory and sage."""
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          background: transparent;
+          color: #202923;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 6px 4px;
+          height: 120px;
+          overflow: hidden;
+        }
+        .orb-wrap {
+          width: 96px;
+          height: 96px;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+        }
+        .breath-ring {
+          width: 72px;
+          height: 72px;
+          border-radius: 50%;
+          background: radial-gradient(circle, #eef3ec 0%, #dce6da 100%);
+          border: 2px solid #42634e;
+          display: grid;
+          place-items: center;
+          font-size: 11px;
+          font-weight: 700;
+          color: #294437;
+          transition: transform 0.6s ease-in-out;
+          animation: boxBreath 16s infinite ease-in-out;
+        }
+        .breath-ring.paused {
+          animation-play-state: paused;
+        }
+        @keyframes boxBreath {
+          0%, 100% { transform: scale(0.86); }
+          25%, 50% { transform: scale(1.16); }
+          75% { transform: scale(0.86); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .breath-ring { animation: none !important; transform: scale(1.0) !important; }
+        }
+        .meta { flex: 1; }
+        .phase { font-size: 14px; font-weight: 700; color: #294437; margin-bottom: 3px; }
+        .sub { font-size: 12px; color: #5c6b61; line-height: 1.45; margin-bottom: 8px; }
+        .btn {
+          background: #f1f5ef;
+          border: 1px solid #dce6da;
+          color: #294437;
+          border-radius: 8px;
+          padding: 4px 10px;
+          font-size: 11.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .btn:hover { background: #e4ece1; }
+      </style>
+    </head>
+    <body>
+      <div class="orb-wrap">
+        <div id="ring" class="breath-ring">4s</div>
+      </div>
+      <div class="meta">
+        <div id="phase" class="phase">Inhale gently (4s)</div>
+        <div class="sub">4-4-4-4 paced breathing to settle your nervous system in one minute.</div>
+        <button id="toggle" class="btn" type="button">Pause</button>
+      </div>
+      <script>
+        (function() {
+          var phases = ['Inhale gently (4s)', 'Hold softly (4s)', 'Exhale slowly (4s)', 'Rest quietly (4s)'];
+          var idx = 0;
+          var paused = false;
+          var ring = document.getElementById('ring');
+          var phaseEl = document.getElementById('phase');
+          var btn = document.getElementById('toggle');
+          setInterval(function() {
+            if (paused) return;
+            idx = (idx + 1) % phases.length;
+            phaseEl.textContent = phases[idx];
+          }, 4000);
+          btn.addEventListener('click', function() {
+            paused = !paused;
+            ring.classList.toggle('paused', paused);
+            btn.textContent = paused ? 'Resume' : 'Pause';
+            if (paused) phaseEl.textContent = 'Paused — resume anytime';
+          });
+        })();
+      </script>
+    </body>
+    </html>
+    """
+
+
 def _render_emp_overview_view() -> None:
     """Employee Workspace Screen 1: Daily Welcome, Check-in CTA & Personal Snapshot."""
     _render_saas_topbar("Workspace", "Overview", False)
@@ -10497,8 +10601,8 @@ def _render_emp_overview_view() -> None:
     with c_wel:
         st.markdown(
             f'<div class="equi-eyebrow">Personal Wellness Space</div>'
-            f'<h2 style="margin:0 0 6px 0; color:#0f172a; font-weight:800;">{greeting}, {escape(user_name)}</h2>'
-            f'<p style="color:#64748b; font-size:0.92rem; margin:0;">Your reflections stay completely private to your account. Check in anytime for calm, tailored support.</p>',
+            f'<h2 style="margin:0 0 6px 0; color:#202923; font-weight:800;">{greeting}, {escape(user_name)}</h2>'
+            f'<p style="color:#4d5a50; font-size:0.92rem; margin:0;">Your reflections stay completely private to your account. Check in anytime for calm, tailored support.</p>',
             unsafe_allow_html=True,
         )
     with c_cta:
@@ -10507,10 +10611,35 @@ def _render_emp_overview_view() -> None:
             set_active_view("💬 Emotion Analyzer")
             st.rerun()
 
+    # Quick 1-Click Mood Pulse Check-in Strip
+    with st.container(border=True):
+        st.markdown(
+            '<div style="font-size:0.78rem; font-weight:700; color:#42634e; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">⚡ 1-Click Quick Mood Pulse</div>',
+            unsafe_allow_html=True,
+        )
+        pulse_options = [
+            ("🌿 Calm & Steady", "Feeling calm, steady, and grounded today."),
+            ("✨ Grateful", "Feeling grateful and appreciative of my progress today."),
+            ("🎯 Focused", "Feeling focused, clear-minded, and productive."),
+            ("😮‍💨 Overwhelmed", "Feeling overwhelmed and stressed with my current workload."),
+            ("🌧️ Low Energy", "Feeling tired, low-energy, and mentally fatigued today."),
+        ]
+        p_cols = st.columns(len(pulse_options), gap="small")
+        for p_idx, (p_label, p_text) in enumerate(pulse_options):
+            with p_cols[p_idx]:
+                if st.button(p_label, key=f"quick_pulse_{p_idx}", width="stretch"):
+                    try:
+                        report = api_analyze(p_text, st.session_state.api_token, f"[Quick Pulse] {p_label}")
+                        st.session_state.last_analysis_report = report.to_dict() if hasattr(report, "to_dict") else report
+                        st.toast(f"Logged pulse: {p_label}", icon="🌿")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Could not log quick pulse: {exc}")
+
     st.markdown("<br>", unsafe_allow_html=True)
     df = _load_user_history_df()
     if df.empty:
-        st.info("You haven't logged a reflection yet. Click **How are you feeling today?** above to run your first private check-in.")
+        st.info("You haven't logged a reflection yet. Tap a **Quick Mood Pulse** above or click **How are you feeling today?** to run your first private check-in.")
         return
 
     avg_comp = float(df["compound_score"].mean())
@@ -10550,7 +10679,7 @@ def _render_emp_overview_view() -> None:
                     markers=True,
                     hover_data={"time_label": True, "entry_seq": False},
                     template="plotly_white",
-                    color_discrete_sequence=["#0f766e"],
+                    color_discrete_sequence=["#42634e"],
                 )
             else:
                 fig = px.area(
@@ -10559,12 +10688,38 @@ def _render_emp_overview_view() -> None:
                     y="compound_score",
                     markers=True,
                     template="plotly_white",
-                    color_discrete_sequence=["#0f766e"],
+                    color_discrete_sequence=["#42634e"],
                 )
-            fig.update_traces(line={"width": 2.5, "color": "#0f766e"}, fillcolor="rgba(20, 184, 166, 0.16)", marker={"size": 6, "color": "#0f766e"})
+            fig.update_traces(line={"width": 2.5, "color": "#42634e"}, fillcolor="rgba(107, 143, 113, 0.16)", marker={"size": 6, "color": "#294437"})
             fig.add_hline(y=0, line_dash="dot", line_color="#cbd5e1", line_width=1)
-            fig.update_layout(height=250, margin={"l": 10, "r": 10, "t": 10, "b": 10}, yaxis_range=[-1.05, 1.05], xaxis_title="", yaxis_title="Sentiment (-1 to +1)")
+            fig.update_layout(height=240, margin={"l": 10, "r": 10, "t": 10, "b": 10}, yaxis_range=[-1.05, 1.05], xaxis_title="", yaxis_title="Sentiment (-1 to +1)")
             st.plotly_chart(fig, width="stretch")
+
+    # Adaptive Gentle Next Step + 60-Second Box Breath Micro-Widget
+    g_col, b_col = st.columns([1.2, 1.0], gap="medium")
+    with g_col, st.container(border=True):
+        is_strained = avg_comp < -0.05 or raw_latest_emo in ("fear", "sadness", "anger", "fatigue", "annoyance")
+        if is_strained:
+            step_title = "🌿 Gentle Reset Suggested"
+            step_body = "Recent check-ins show elevated strain. A 2-minute desk stretch or talking with Coach Aria can help lower tension."
+            cta_label = "Open Care Hub & Coach Aria →"
+            cta_target = "🎯 Recommendations"
+        else:
+            step_title = "✨ Steady Momentum"
+            step_body = "Your recent emotional balance looks grounded. Capture a short gratitude note or explore your long-term trends."
+            cta_label = "Write a Guided Reflection →"
+            cta_target = "💬 Emotion Analyzer"
+        st.markdown(f"##### {step_title}")
+        st.caption(step_body)
+        if st.button(cta_label, key="emp_ov_next_step_btn"):
+            set_active_view(cta_target)
+            st.rerun()
+    with b_col, st.container(border=True):
+        st.markdown("##### 🌬️ 60-Second Box Breath")
+        try:
+            render_iframe(_render_overview_box_breath_html(), height=124)
+        except Exception:
+            st.caption("Inhale 4s · Hold 4s · Exhale 4s · Rest 4s")
 
 
 def _render_emp_history_view() -> None:
