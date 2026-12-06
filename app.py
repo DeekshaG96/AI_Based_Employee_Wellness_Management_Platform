@@ -3037,9 +3037,12 @@ def render_landing_and_auth():
 }
 /* Accessible, distinct Auth Tabs & consistent control sizing */
 [data-baseweb="tab-list"] {
+    display: flex !important;
+    flex-wrap: wrap !important;
     gap: 4px !important;
     border-bottom: 1px solid #dce6da !important;
     margin-bottom: 10px !important;
+    overflow: visible !important;
 }
 [data-baseweb="tab"] {
     font-size: 0.84rem !important;
@@ -3047,6 +3050,7 @@ def render_landing_and_auth():
     color: #4d5a50 !important;
     padding: 7px 10px !important;
     border-radius: 8px 8px 0 0 !important;
+    white-space: nowrap !important;
 }
 [data-baseweb="tab"][aria-selected="true"] {
     color: #294437 !important;
@@ -3063,11 +3067,14 @@ def render_landing_and_auth():
 [data-testid="stTextInput"] input {
     border-radius: 10px !important;
     min-height: 40px !important;
+    width: 100% !important;
 }
-[data-testid="stFormSubmitButton"] button {
+[data-testid="stFormSubmitButton"] button,
+[data-testid="stLinkButton"] a {
     border-radius: 10px !important;
     min-height: 42px !important;
     font-weight: 700 !important;
+    width: 100% !important;
 }
 .equi-landing-card {
     height: 100%;
@@ -3094,9 +3101,38 @@ def render_landing_and_auth():
     outline: 3px solid rgba(66, 99, 78, 0.45) !important;
     outline-offset: 2px !important;
 }
-@media (max-width: 760px) {
-    .block-container { padding: 3.25rem 1rem 2rem !important; }
-    .top-brand-bar { flex-wrap: wrap; gap: 10px; }
+@media (max-width: 980px) {
+    [data-testid="stMainBlockContainer"], .block-container {
+        padding: 3.75rem 1rem 2rem !important;
+    }
+    .top-brand-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    /* Stack two-column layout cleanly on tablet/mobile and place sign-in card first */
+    [data-testid="stHorizontalBlock"] {
+        flex-direction: column !important;
+        gap: 1rem !important;
+    }
+    [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:first-of-type {
+        flex-direction: column-reverse !important;
+    }
+    [data-testid="stColumn"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+}
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"], .block-container {
+        padding: 3.5rem 0.75rem 1.5rem !important;
+    }
+    [data-baseweb="tab"] {
+        font-size: 0.80rem !important;
+        padding: 6px 8px !important;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
