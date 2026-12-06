@@ -7445,7 +7445,7 @@ def render_equiai_companion_view():
     """Render the Context-Aware Mindful AI Companion (Dev-solder124/genAI inspired)."""
     has_gemini = bool(get_gemini_api_key())
     engine_badge = (
-        '<span style="background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 1.5px solid #bfdbfe; padding: 5px 14px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #1d4ed8; box-shadow: 0 2px 8px rgba(29, 78, 216, 0.12);">✨ Powered by Gemini AI</span>'
+        '<span style="background: linear-gradient(135deg, #f0fdfa, #ccfbf1); border: 1.5px solid #99f6e4; padding: 5px 14px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #0f766e;">✨ EquiAI Adaptive Engine</span>'
         if has_gemini
         else '<span style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #166534;">🧠 Offline Sovereign Engine</span>'
     )
@@ -7519,7 +7519,7 @@ def render_equiai_companion_view():
 
     coach_view_tab1, coach_view_tab2 = st.tabs([
         "🧘 3D Human Coach (Aria)",
-        "💬 Conversational AI Co-Reflection (Gemini)",
+        "💬 Conversational AI Co-Reflection",
     ])
 
     with coach_view_tab1:
