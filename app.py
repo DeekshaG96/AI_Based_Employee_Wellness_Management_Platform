@@ -2998,13 +2998,76 @@ def render_landing_and_auth():
 .equi-portal-banner {
     background: #f1f5ef;
     border: 1px solid #dce6da;
-    border-radius: 12px;
-    padding: 11px 14px;
-    margin-bottom: 12px;
+    border-radius: 10px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
 }
 .equi-portal-banner--admin {
-    background: #eef2f0;
-    border-color: #c9d5cd;
+    background: #eef3ee;
+    border-color: #c5d4c8;
+}
+.equi-portal-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #202923;
+    margin: 0 0 2px 0;
+}
+.equi-portal-desc {
+    margin: 0;
+    font-size: 0.80rem;
+    color: #425247;
+    line-height: 1.45;
+}
+.equi-security-note {
+    background: #f6f7f3;
+    border: 1px solid #dce6da;
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    font-size: 0.77rem;
+    color: #2d3b32;
+    line-height: 1.45;
+}
+.equi-security-note code {
+    background: #e8efe9;
+    color: #202923;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.73rem;
+}
+/* Accessible, distinct Auth Tabs & consistent control sizing */
+[data-baseweb="tab-list"] {
+    gap: 4px !important;
+    border-bottom: 1px solid #dce6da !important;
+    margin-bottom: 10px !important;
+}
+[data-baseweb="tab"] {
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+    color: #4d5a50 !important;
+    padding: 7px 10px !important;
+    border-radius: 8px 8px 0 0 !important;
+}
+[data-baseweb="tab"][aria-selected="true"] {
+    color: #294437 !important;
+    font-weight: 700 !important;
+    background: #f1f5ef !important;
+    border-bottom: 2.5px solid #294437 !important;
+}
+[data-baseweb="tab"]:focus-visible,
+[data-testid="stTextInput"] input:focus-visible,
+[data-testid="stFormSubmitButton"] button:focus-visible {
+    outline: 3px solid rgba(41, 68, 55, 0.45) !important;
+    outline-offset: 2px !important;
+}
+[data-testid="stTextInput"] input {
+    border-radius: 10px !important;
+    min-height: 40px !important;
+}
+[data-testid="stFormSubmitButton"] button {
+    border-radius: 10px !important;
+    min-height: 42px !important;
+    font-weight: 700 !important;
 }
 .equi-landing-card {
     height: 100%;
@@ -3355,9 +3418,9 @@ table tbody tr:hover td {
     # Right Column: Unified Calm Sign-in Card
     with col_card, st.container(border=True):
         st.markdown("""
-<div style="text-align: center; margin-bottom: 10px;">
-    <div class="disney-brand-title" style="font-size: 2.15rem !important; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
-    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 0.96rem; color: #42634e; margin-top: 2px;">
+<div style="text-align: center; margin-bottom: 6px;">
+    <div class="disney-brand-title" style="font-size: 1.9rem !important; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
+    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 0.90rem; color: #42634e; margin-top: 2px;">
         Emotional Wellness Sanctuary
     </div>
 </div>
@@ -3377,11 +3440,8 @@ table tbody tr:hover td {
             st.markdown(
                 """
                 <div class="equi-portal-banner">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 0.74rem; font-weight: 700; color: #294437; text-transform: uppercase; letter-spacing: 0.05em;">👤 Employee Access Portal</span>
-                        <span style="font-size: 0.70rem; background: #ffffff; color: #294437; border: 1px solid #dce6da; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ User Dashboard</span>
-                    </div>
-                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #4d5a50;">Sign in with your employee email to access your personal reflection records, habit tracking, and individual User Dashboard.</p>
+                    <div class="equi-portal-title">Employee Sign In</div>
+                    <p class="equi-portal-desc">Sign in with your work email to view your private reflections, trends, and personalized care hub.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -3433,11 +3493,8 @@ table tbody tr:hover td {
             st.markdown(
                 """
                 <div class="equi-portal-banner equi-portal-banner--admin">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 0.74rem; font-weight: 700; color: #202923; text-transform: uppercase; letter-spacing: 0.05em;">🛡️ Administrator Access Portal</span>
-                        <span style="font-size: 0.70rem; background: #ffffff; color: #294437; border: 1px solid #c9d5cd; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ Admin Dashboard</span>
-                    </div>
-                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #4d5a50;">Sign in with a provisioned administrator account to access organization analytics, privacy controls, and governance.</p>
+                    <div class="equi-portal-title">Administrator Sign In</div>
+                    <p class="equi-portal-desc">Use a provisioned administrator account for organization analytics, privacy controls, and governance.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -3457,14 +3514,19 @@ table tbody tr:hover td {
                     placeholder="Enter administrator password",
                     key="admin_portal_password_input",
                 )
-                st.markdown('<div style="height: 6px;"></div>', unsafe_allow_html=True)
                 admin_submitted = st.form_submit_button(
-                    "Sign In to Admin Dashboard →",
+                    "Sign In as Administrator →",
                     type="primary",
                     width="stretch",
                 )
 
-            st.caption("Admin roles are server-verified via `ADMIN_EMAILS` or `python -m wellness.cli --promote-admin`.")
+            st.markdown(
+                '<div class="equi-security-note">'
+                '🔒 <strong>Server-verified access:</strong> Administrator roles are confirmed by the backend via '
+                '<code>ADMIN_EMAILS</code> or <code>python -m wellness.cli --promote-admin</code>.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
 
             if admin_submitted:
                 if not admin_email or not admin_password:
