@@ -1392,9 +1392,9 @@ html, body, [data-testid="stAppViewContainer"] {
   filter: blur(10px) !important;
   animation: none !important;
 }
-.block-container {
+[data-testid="stMainBlockContainer"], .block-container {
   max-width: 1440px !important;
-  padding: 4.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
+  padding: 4.75rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
 }
 
 h1, h2, .editorial-title, .editorial-heading,
@@ -2924,8 +2924,8 @@ def render_landing_and_auth():
     background: linear-gradient(180deg, #faf8f4 0%, #f4f1ea 100%) !important;
     min-height: 100vh;
 }
-.block-container {
-    padding-top: 4.25rem !important;
+[data-testid="stMainBlockContainer"], .block-container {
+    padding-top: 4.75rem !important;
     padding-bottom: 2.5rem !important;
     max-width: 1220px !important;
 }
