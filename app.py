@@ -1397,7 +1397,7 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 .block-container {
   max-width: 1440px !important;
-  padding: 3.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
+  padding: 4.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
 }
 
 h1, h2, .editorial-title, .editorial-heading,
@@ -1572,7 +1572,7 @@ button[data-testid="baseButton-secondary"]:hover,
 
 :focus-visible { outline: 3px solid rgba(88,125,96,.42) !important; outline-offset: 2px !important; }
 @media (max-width: 760px) {
-  .block-container { padding: 3rem 1rem 2rem !important; }
+  .block-container { padding: 3.5rem 1rem 2rem !important; }
   .workspace-header { padding: 18px !important; }
   .equi-topbar { flex-wrap: wrap; gap: 8px; }
 }
@@ -8796,15 +8796,15 @@ def render_model_comparator_view():
 
 
 INDIAN_LANGUAGES: dict[str, str] = {
-    "en": "🇬🇧 English",
-    "hi": "🇮🇳 हिन्दी (Hindi)",
-    "kn": "🇮🇳 ಕನ್ನಡ (Kannada)",
-    "ta": "🇮🇳 தமிழ் (Tamil)",
-    "te": "🇮🇳 తెలుగు (Telugu)",
-    "mr": "🇮🇳 मराठी (Marathi)",
-    "bn": "🇮🇳 বাংলা (Bengali)",
-    "gu": "🇮🇳 ગુજરાતી (Gujarati)",
-    "ml": "🇮🇳 മലയാളം (Malayalam)",
+    "en": "🌐 English",
+    "hi": "🌐 हिन्दी (Hindi)",
+    "kn": "🌐 ಕನ್ನಡ (Kannada)",
+    "ta": "🌐 தமிழ் (Tamil)",
+    "te": "🌐 తెలుగు (Telugu)",
+    "mr": "🌐 मराठी (Marathi)",
+    "bn": "🌐 বাংলা (Bengali)",
+    "gu": "🌐 ગુજરાતી (Gujarati)",
+    "ml": "🌐 മലയാളം (Malayalam)",
 }
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
@@ -10531,13 +10531,19 @@ def _render_emp_overview_view() -> None:
 
     avg_comp = float(df["compound_score"].mean())
     wellbeing_idx = round(max(0.0, min(100.0, ((avg_comp + 1.0) / 2.0) * 100.0)), 1)
-    latest_emo = str(df.iloc[0].get("dominant_emotion") or "neutral").capitalize()
+    raw_latest_emo = str(df.iloc[0].get("dominant_emotion") or "neutral").strip().lower()
+    if raw_latest_emo in ("", "unclassified", "none"):
+        latest_emo = "Steady"
+        latest_emo_sub = "Calm baseline (no strong spike)"
+    else:
+        latest_emo = raw_latest_emo.capitalize()
+        latest_emo_sub = "Most recent check-in signal"
     recent_7d = df[df["created_at"] >= (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=7))] if not df["created_at"].isna().all() else df
 
     _render_saas_kpi_grid(
         [
             {"label": "Total Reflections", "value": str(len(df)), "sub": "Private entries saved"},
-            {"label": "Latest Emotion", "value": latest_emo, "sub": "Most recent check-in signal"},
+            {"label": "Latest Emotion", "value": latest_emo, "sub": latest_emo_sub},
             {"label": "7-Day Check-ins", "value": str(len(recent_7d)), "sub": "Reflections over past 7 days"},
             {"label": "Well-Being Balance", "value": f"{wellbeing_idx:.1f}%", "sub": f"Mean compound: {avg_comp:+.2f}"},
         ],
@@ -10560,9 +10566,19 @@ def _render_emp_overview_view() -> None:
                     markers=True,
                     hover_data={"time_label": True, "entry_seq": False},
                     template="plotly_white",
+                    color_discrete_sequence=["#0f766e"],
                 )
             else:
-                fig = px.area(chart_df, x="created_at", y="compound_score", markers=True, template="plotly_white")
+                fig = px.area(
+                    chart_df,
+                    x="created_at",
+                    y="compound_score",
+                    markers=True,
+                    template="plotly_white",
+                    color_discrete_sequence=["#0f766e"],
+                )
+            fig.update_traces(line={"width": 2.5, "color": "#0f766e"}, fillcolor="rgba(20, 184, 166, 0.16)", marker={"size": 6, "color": "#0f766e"})
+            fig.add_hline(y=0, line_dash="dot", line_color="#cbd5e1", line_width=1)
             fig.update_layout(height=250, margin={"l": 10, "r": 10, "t": 10, "b": 10}, yaxis_range=[-1.05, 1.05], xaxis_title="", yaxis_title="Sentiment (-1 to +1)")
             st.plotly_chart(fig, width="stretch")
 
