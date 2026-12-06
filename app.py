@@ -2842,6 +2842,11 @@ def _handle_google_oauth_callback() -> None:
         st.error("Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).")
         return
 
+    if st.session_state.get("_handled_oauth_code") == code:
+        st.query_params.clear()
+        return
+
+    st.session_state["_handled_oauth_code"] = code
     st.query_params.clear()
     with st.spinner("Completing Google sign-in..."):
         try:
@@ -2857,7 +2862,17 @@ def _handle_google_oauth_callback() -> None:
                 timeout=10,
             )
             if token_resp.status_code != 200:
-                st.error("Google token exchange failed. Verify GOOGLE_REDIRECT_URI matches your Google Cloud Console setting.")
+                err_payload = {}
+                try:
+                    err_payload = token_resp.json()
+                except Exception:
+                    pass
+                err_code = str(err_payload.get("error") or "")
+                if err_code == "invalid_grant":
+                    st.warning("Google sign-in link expired or was already used. Please click **Continue with Google** again.")
+                else:
+                    err_desc = str(err_payload.get("error_description") or "Verify GOOGLE_REDIRECT_URI matches Google Cloud Console.")
+                    st.error(f"Google token exchange failed ({err_code or token_resp.status_code}): {err_desc}")
                 return
             id_token = token_resp.json().get("id_token")
             if not id_token:
