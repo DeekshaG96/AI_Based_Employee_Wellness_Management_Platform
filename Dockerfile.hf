@@ -1,0 +1,32 @@
+# Single-container deployment for Hugging Face Spaces (Docker SDK, 16 GB RAM free)
+# Runs both FastAPI (:8000) and Streamlit (:7860) in one container with DistilBERT enabled.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    NLTK_DATA=/usr/local/share/nltk_data \
+    API_URL=http://127.0.0.1:8000 \
+    PORT=7860
+
+WORKDIR /app
+
+COPY requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m spacy download en_core_web_sm \
+    && python -m nltk.downloader --extract -d "$NLTK_DATA" \
+       stopwords wordnet omw-1.4 punkt punkt_tab \
+       averaged_perceptron_tagger_eng vader_lexicon \
+    && chmod -R a+rX "$NLTK_DATA"
+
+COPY . .
+
+RUN useradd --create-home --uid 10001 appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 7860
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/_stcore/health')"
+
+CMD ["sh", "-c", "uvicorn wellness_api.main:app --host 127.0.0.1 --port 8000 & exec streamlit run app.py --server.address=0.0.0.0 --server.port=${PORT:-7860} --server.headless=true"]

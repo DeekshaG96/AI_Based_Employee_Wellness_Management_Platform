@@ -2817,7 +2817,7 @@ def render_landing_and_auth():
     min-height: 100vh;
 }
 .block-container {
-    padding-top: 1.5rem !important;
+    padding-top: 3.25rem !important;
     padding-bottom: 2rem !important;
     max-width: 1220px !important;
 }
