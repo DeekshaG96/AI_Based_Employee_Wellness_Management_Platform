@@ -37,13 +37,17 @@ def api_url() -> str:
 
 
 def is_api_available() -> bool:
-    """Check if the external FastAPI server is responsive, caching the status for 30s."""
+    """Check if the external FastAPI server is responsive, caching positive checks for 30s."""
     global _api_available, _last_check_time
     now = time.time()
-    if _api_available is not None and (now - _last_check_time < 30.0):
+    cache_ttl = 30.0 if _api_available else 5.0
+    if _api_available is not None and (now - _last_check_time < cache_ttl):
         return _api_available
+    base = api_url()
+    is_local = "127.0.0.1" in base or "localhost" in base
+    health_timeout = (0.5, 0.5) if is_local else (4.0, 8.0)
     try:
-        resp = requests.get(f"{api_url()}/health", timeout=(0.4, 0.4))
+        resp = requests.get(f"{base}/health", timeout=health_timeout)
         _api_available = resp.ok
     except Exception:
         _api_available = False
