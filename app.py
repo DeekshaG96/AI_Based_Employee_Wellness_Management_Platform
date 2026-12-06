@@ -256,10 +256,8 @@ header[data-testid="stHeader"] {
     font-weight: 700 !important;
     line-height: 1.1 !important;
     letter-spacing: -0.025em !important;
-    background: linear-gradient(135deg, #044e47 0%, #0f766e 40%, #14b8a6 75%, #2dd4bf 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 10px rgba(20, 184, 166, 0.22));
+    color: #294437 !important;
+    -webkit-text-fill-color: #294437;
     display: inline-block;
 }
 .disney-brand-title-sm {
@@ -268,9 +266,8 @@ header[data-testid="stHeader"] {
     font-weight: 700 !important;
     line-height: 1.1 !important;
     letter-spacing: -0.02em !important;
-    background: linear-gradient(135deg, #044e47 0%, #0f766e 50%, #14b8a6 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #294437 !important;
+    -webkit-text-fill-color: #294437;
     display: inline-block;
 }
 
@@ -2928,7 +2925,7 @@ def render_landing_and_auth():
     min-height: 100vh;
 }
 .block-container {
-    padding-top: 3.75rem !important;
+    padding-top: 4.25rem !important;
     padding-bottom: 2.5rem !important;
     max-width: 1220px !important;
 }
@@ -3292,7 +3289,7 @@ table tbody tr:hover td {
         <div class="brand-badge-icon">🌿</div>
         <div>
             <span class="disney-brand-title" style="font-size: 2.35rem; line-height: 1.1; letter-spacing: -0.02em;">EquiMind</span>
-            <span style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; color: #0f766e; margin-left: 8px; font-weight: 600;">
+            <span style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; color: #42634e; margin-left: 8px; font-weight: 600;">
                 · Emotional Wellness & Resilience
             </span>
         </div>
