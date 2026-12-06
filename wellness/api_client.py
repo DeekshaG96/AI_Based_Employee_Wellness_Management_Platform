@@ -157,11 +157,23 @@ def _record_local_audit(
         pass
 
 
+def _raise_if_remote_api_configured() -> None:
+    """Prevent split-brain ephemeral SQLite auth when a remote API_URL is explicitly configured."""
+    base = api_url()
+    is_local = "127.0.0.1" in base or "localhost" in base
+    if not is_local:
+        raise ApiError(
+            "The MoodMentor API server is waking up or temporarily unreachable. "
+            "Please wait 15–30 seconds and try signing in again."
+        )
+
+
 def register(name: str, email: str, password: str) -> dict[str, Any]:
     if is_api_available():
         return _request(
             "POST", "/auth/register", json={"name": name, "email": email, "password": password}
         )
+    _raise_if_remote_api_configured()
 
     from .storage import admin_email_allowlist, connect_database, register_user
 
@@ -190,6 +202,7 @@ def register(name: str, email: str, password: str) -> dict[str, Any]:
 def login(email: str, password: str) -> dict[str, Any]:
     if is_api_available():
         return _request("POST", "/auth/login", json={"email": email, "password": password})
+    _raise_if_remote_api_configured()
 
     from .storage import (
         authenticate_user_with_role,
@@ -763,7 +776,8 @@ def get_database_health(token: str | None = None) -> dict[str, Any]:
     del token
     if is_api_available():
         return _request("GET", "/health/database")
-    from .storage import connect_database, get_admin_analytics as get_storage_admin_analytics
+    from .storage import connect_database
+    from .storage import get_admin_analytics as get_storage_admin_analytics
 
     conn = connect_database()
     try:

@@ -142,7 +142,7 @@ class LoginRateLimiter:
                 return None
             self._prune(bucket, now, window_seconds)
             if len(bucket) >= max_attempts:
-                retry_after = max(1, int(math.ceil(bucket[0] + window_seconds - now)))
+                retry_after = max(1, math.ceil(bucket[0] + window_seconds - now))
                 return retry_after
             return None
 

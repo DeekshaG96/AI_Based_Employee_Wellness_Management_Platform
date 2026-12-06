@@ -21,6 +21,8 @@ Screenshot*
 tests
 employee_wellness_platform.egg-info
 *.zip
+node_modules
+scratch
 data/goemotions/train.csv
 data/goemotions/validation.csv
 data/goemotions/train.tsv
