@@ -2907,16 +2907,14 @@ def render_landing_and_auth():
     _handle_google_oauth_callback()
     st.markdown("""
 <style>
-/* Cool Breezy Serene Atmospheric Background */
+/* Warm Ivory, Muted Sage & Forest-Green Design Tokens */
 .stApp {
-    background: radial-gradient(circle at 18% 18%, rgba(45, 212, 191, 0.18) 0%, transparent 45%),
-                radial-gradient(circle at 82% 22%, rgba(56, 189, 248, 0.16) 0%, transparent 42%),
-                linear-gradient(180deg, #f0fdfa 0%, #f8fafc 45%, #eff6ff 100%) !important;
+    background: linear-gradient(180deg, #faf8f4 0%, #f4f1ea 100%) !important;
     min-height: 100vh;
 }
 .block-container {
-    padding-top: 3.25rem !important;
-    padding-bottom: 2rem !important;
+    padding-top: 3.75rem !important;
+    padding-bottom: 2.5rem !important;
     max-width: 1220px !important;
 }
 /* Brand Header Bar */
@@ -2926,7 +2924,7 @@ def render_landing_and_auth():
     align-items: center;
     margin-bottom: 22px;
     padding-bottom: 12px;
-    border-bottom: 1px solid rgba(45, 212, 191, 0.25);
+    border-bottom: 1px solid #dce6da;
 }
 .brand-left {
     display: flex;
@@ -2936,30 +2934,76 @@ def render_landing_and_auth():
 .brand-badge-icon {
     width: 38px;
     height: 38px;
-    background: linear-gradient(135deg, #0f766e, #14b8a6);
-    border-radius: 12px;
+    background: #294437;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
+    color: #faf8f4;
     font-weight: 800;
-    font-size: 1.2rem;
-    box-shadow: 0 4px 14px rgba(15, 118, 110, 0.3);
+    font-size: 1.15rem;
+    box-shadow: 0 2px 8px rgba(32, 41, 35, 0.14);
 }
 .engine-status-badge {
-    background: rgba(255, 255, 255, 0.9);
-    border: 1.5px solid rgba(45, 212, 191, 0.45);
-    color: #0f766e;
+    background: #ffffff;
+    border: 1px solid #dce6da;
+    color: #294437;
     font-size: 0.74rem;
     font-weight: 700;
     padding: 5px 14px;
     border-radius: 9999px;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    box-shadow: 0 3px 12px rgba(45, 212, 191, 0.12);
+    box-shadow: 0 1px 4px rgba(32, 41, 35, 0.05);
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+.equi-portal-banner {
+    background: #f1f5ef;
+    border: 1px solid #dce6da;
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+}
+.equi-portal-banner--admin {
+    background: #eef2f0;
+    border-color: #c9d5cd;
+}
+.equi-landing-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e3e8e1;
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 2px 10px rgba(32, 41, 35, 0.04);
+}
+.equi-landing-card__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #f1f5ef;
+    border: 1px solid #dce6da;
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+}
+:focus-visible {
+    outline: 3px solid rgba(66, 99, 78, 0.45) !important;
+    outline-offset: 2px !important;
+}
+@media (max-width: 760px) {
+    .block-container { padding: 3.25rem 1rem 2rem !important; }
+    .top-brand-bar { flex-wrap: wrap; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 
 /* ==========================================================================
@@ -3252,17 +3296,17 @@ table tbody tr:hover td {
     with col_hero:
         st.markdown("""
 <div style="padding-top: 6px;">
-    <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(204, 251, 241, 0.65); border: 1px solid rgba(45, 212, 191, 0.5); padding: 5px 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; backdrop-filter: blur(8px);">
-        🍃 Serene Mindfulness & Emotional Resilience
+    <div style="display: inline-flex; align-items: center; gap: 8px; background: #f1f5ef; border: 1px solid #dce6da; padding: 5px 14px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; color: #294437; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px;">
+        🍃 Serene Mindfulness &amp; Emotional Resilience
     </div>
-    <h1 style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-size: 3.25rem; font-weight: 700; color: #0f172a; line-height: 1.15; margin: 0 0 16px 0; letter-spacing: -0.025em;">
+    <h1 style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; color: #202923; line-height: 1.15; margin: 0 0 16px 0; letter-spacing: -0.025em;">
         Cultivate Inner Calm,<br>
-        <span style="background: linear-gradient(135deg, #0f766e 0%, #14b8a6 50%, #0284c7 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        <span style="color: #42634e;">
             Elevate Emotional Clarity
         </span>
     </h1>
-    <p style="font-size: 1.02rem; color: #475569; line-height: 1.72; max-width: 500px; margin-bottom: 18px;">
-        Leave the noise of everyday pressure at the door. Step into a refined wellness space designed to transform emotional fatigue into serene clarity through gentle breathwork, restorative yoga remedies, and private reflective journaling.
+    <p style="font-size: 1.0rem; color: #4d5a50; line-height: 1.7; max-width: 500px; margin-bottom: 18px;">
+        Leave the noise of everyday pressure at the door. Step into a calm, private wellness space designed to support emotional clarity through gentle breathwork, restorative yoga remedies, and reflective journaling.
     </p>
 </div>
 """, unsafe_allow_html=True)
@@ -3276,8 +3320,8 @@ table tbody tr:hover td {
     with col_card, st.container(border=True):
         st.markdown("""
 <div style="text-align: center; margin-bottom: 14px;">
-    <div class="disney-brand-title" style="font-size: 2.75rem; line-height: 1.1; letter-spacing: -0.02em;">EquiMind</div>
-    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; color: #0f766e; margin-top: 2px;">
+    <div class="disney-brand-title" style="font-size: 2.55rem; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
+    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.02rem; color: #42634e; margin-top: 2px;">
         Emotional Wellness Sanctuary
     </div>
 </div>
@@ -3296,12 +3340,12 @@ table tbody tr:hover td {
         with tab_user_login:
             st.markdown(
                 """
-                <div style="background: linear-gradient(135deg, #f0fdfa 0%, #e6fffa 100%); border: 1.5px solid #99f6e4; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;">
+                <div class="equi-portal-banner">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 0.74rem; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: 0.05em;">👤 Employee Access Portal</span>
-                        <span style="font-size: 0.70rem; background: #ffffff; color: #0f766e; border: 1px solid #99f6e4; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ User Dashboard</span>
+                        <span style="font-size: 0.74rem; font-weight: 700; color: #294437; text-transform: uppercase; letter-spacing: 0.05em;">👤 Employee Access Portal</span>
+                        <span style="font-size: 0.70rem; background: #ffffff; color: #294437; border: 1px solid #dce6da; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ User Dashboard</span>
                     </div>
-                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #334155;">Sign in with your employee email to access your personal reflection records, habit tracking, and individual User Dashboard.</p>
+                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #4d5a50;">Sign in with your employee email to access your personal reflection records, habit tracking, and individual User Dashboard.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -3352,12 +3396,12 @@ table tbody tr:hover td {
         with tab_admin_login:
             st.markdown(
                 """
-                <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;">
+                <div class="equi-portal-banner equi-portal-banner--admin">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 0.74rem; font-weight: 700; color: #1e40af; text-transform: uppercase; letter-spacing: 0.05em;">🛡️ Administrator Access Portal</span>
-                        <span style="font-size: 0.70rem; background: #ffffff; color: #1e40af; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ Admin Dashboard</span>
+                        <span style="font-size: 0.74rem; font-weight: 700; color: #202923; text-transform: uppercase; letter-spacing: 0.05em;">🛡️ Administrator Access Portal</span>
+                        <span style="font-size: 0.70rem; background: #ffffff; color: #294437; border: 1px solid #c9d5cd; padding: 2px 8px; border-radius: 6px; font-weight: 700;">→ Admin Dashboard</span>
                     </div>
-                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #1e293b;">Sign in with a provisioned administrator account to access organization analytics, privacy controls, and governance.</p>
+                    <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #4d5a50;">Sign in with a provisioned administrator account to access organization analytics, privacy controls, and governance.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -3439,26 +3483,26 @@ table tbody tr:hover td {
     f1, f2, f3 = st.columns(3, gap="medium")
     with f1:
         st.markdown("""
-        <div style="height: 100%; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 253, 250, 0.75) 100%); border: 1.5px solid rgba(204, 251, 241, 0.88); border-radius: 18px; padding: 20px 22px; box-shadow: 0 10px 28px -4px rgba(15, 118, 110, 0.08), inset 0 1px 1px #ffffff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
-            <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #ccfbf1, #99f6e4); display: grid; place-items: center; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(45, 212, 191, 0.25);">🧘</div>
-            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #044e47; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">SomaSanctuary Breathwork</div>
-            <div style="color: #64748b; font-size: 0.82rem; line-height: 1.6;">Animated 4-4-4 breathing pacer, Zen singing bowls & desk-friendly restorative yoga remedies.</div>
+        <div class="equi-landing-card">
+            <div class="equi-landing-card__icon">🧘</div>
+            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #294437; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">SomaSanctuary Breathwork</div>
+            <div style="color: #4d5a50; font-size: 0.82rem; line-height: 1.6;">Animated 4-4-4 breathing pacer, Zen singing bowls &amp; desk-friendly restorative yoga remedies.</div>
         </div>
         """, unsafe_allow_html=True)
     with f2:
         st.markdown("""
-        <div style="height: 100%; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 253, 250, 0.75) 100%); border: 1.5px solid rgba(204, 251, 241, 0.88); border-radius: 18px; padding: 20px 22px; box-shadow: 0 10px 28px -4px rgba(15, 118, 110, 0.08), inset 0 1px 1px #ffffff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
-            <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #e0f2fe, #bae6fd); display: grid; place-items: center; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);">✍️</div>
-            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #044e47; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">MindEcho Reflection Studio</div>
-            <div style="color: #64748b; font-size: 0.82rem; line-height: 1.6;">1-click mood check-ins, gratitude templates & compassionate CBT cognitive reframing.</div>
+        <div class="equi-landing-card">
+            <div class="equi-landing-card__icon">✍️</div>
+            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #294437; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">MindEcho Reflection Studio</div>
+            <div style="color: #4d5a50; font-size: 0.82rem; line-height: 1.6;">1-click mood check-ins, gratitude templates &amp; compassionate CBT cognitive reframing.</div>
         </div>
         """, unsafe_allow_html=True)
     with f3:
         st.markdown("""
-        <div style="height: 100%; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 253, 250, 0.75) 100%); border: 1.5px solid rgba(204, 251, 241, 0.88); border-radius: 18px; padding: 20px 22px; box-shadow: 0 10px 28px -4px rgba(15, 118, 110, 0.08), inset 0 1px 1px #ffffff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
-            <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #fef3c7, #fde68a); display: grid; place-items: center; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);">🔒</div>
-            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #044e47; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">Confidential Architecture</div>
-            <div style="color: #64748b; font-size: 0.82rem; line-height: 1.6;">Salted PBKDF2 password hashing, role-isolated portals, and strict k-anonymity (n &ge; 5) privacy protection.</div>
+        <div class="equi-landing-card">
+            <div class="equi-landing-card__icon">🔒</div>
+            <div style="font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: #294437; font-size: 1.05rem; letter-spacing: -0.015em; margin-top: 6px;">Confidential Architecture</div>
+            <div style="color: #4d5a50; font-size: 0.82rem; line-height: 1.6;">Salted PBKDF2 password hashing, role-isolated portals, and strict k-anonymity (n &ge; 5) privacy protection.</div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -7452,19 +7496,19 @@ def render_equiai_companion_view():
 
     st.markdown(
         f"""
-        <div style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(240, 253, 250, 0.82) 55%, rgba(248, 250, 252, 0.95) 100%); border: 1.5px solid rgba(204, 251, 241, 0.95); border-radius: 22px; padding: 22px 30px; box-shadow: 0 20px 42px -10px rgba(15, 118, 110, 0.10), 0 4px 16px rgba(0, 0, 0, 0.02); margin-bottom: 22px; backdrop-filter: blur(16px);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div style="background: #ffffff; border: 1px solid #dce6da; border-radius: 16px; padding: 20px 26px; box-shadow: 0 2px 10px rgba(32, 41, 35, 0.04); margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-size: 1.7rem;">🤖</span>
-                        <h2 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 1.65rem; font-weight: 700; color: #0f172a; letter-spacing: -0.02em;">EquiAI Mindful Companion</h2>
+                        <span style="font-size: 1.5rem;">🤖</span>
+                        <h2 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 1.55rem; font-weight: 700; color: #202923; letter-spacing: -0.02em;">EquiAI Mindful Companion</h2>
                     </div>
-                    <p style="margin: 4px 0 0 0; font-size: 0.86rem; color: #64748b;">Context-aware conversational wellness AI equipped with long-term memory of your check-ins and emotional journey.</p>
+                    <p style="margin: 4px 0 0 0; font-size: 0.86rem; color: #4d5a50;">Context-aware conversational wellness companion informed by your recent reflections.</p>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     {engine_badge}
-                    <span style="background: #fdf4ff; border: 1px solid #f0abfc; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #a21caf;">{INDIAN_LANGUAGES.get(st.session_state.get('app_language', 'en'), '🌐 English')}</span>
-                    <span style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #166534;">🧠 Context-Aware Memory</span>
+                    <span style="background: #f1f5ef; border: 1px solid #dce6da; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #294437;">{INDIAN_LANGUAGES.get(st.session_state.get('app_language', 'en'), '🌐 English')}</span>
+                    <span style="background: #f1f5ef; border: 1px solid #dce6da; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #42634e;">🧠 Context-Aware Memory</span>
                 </div>
             </div>
         </div>
