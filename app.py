@@ -10620,7 +10620,8 @@ def _render_emp_history_view() -> None:
         with st.container(border=True):
             h1, h2, h3 = st.columns([3.5, 1.2, 0.7])
             ts = str(row.get("created_at") or "")[:16].replace("T", " ")
-            emo = str(row.get("dominant_emotion") or "neutral").capitalize()
+            raw_emo = str(row.get("dominant_emotion") or "neutral").strip().lower()
+            emo = "Steady" if raw_emo in ("", "unclassified", "none") else raw_emo.capitalize()
             sent = str(row.get("sentiment_label") or "neutral").capitalize()
             h1.markdown(f"**{ts}** &nbsp;·&nbsp; Emotion: `{emo}` &nbsp;·&nbsp; Sentiment: `{sent}`")
             h2.caption(f"{row.get('domain_category', 'General')}")
