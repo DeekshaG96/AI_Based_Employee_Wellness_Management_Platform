@@ -1397,7 +1397,7 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 .block-container {
   max-width: 1440px !important;
-  padding: 1.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
+  padding: 3.25rem clamp(1rem, 3vw, 2.75rem) 3.5rem !important;
 }
 
 h1, h2, .editorial-title, .editorial-heading,
@@ -1572,7 +1572,7 @@ button[data-testid="baseButton-secondary"]:hover,
 
 :focus-visible { outline: 3px solid rgba(88,125,96,.42) !important; outline-offset: 2px !important; }
 @media (max-width: 760px) {
-  .block-container { padding: .75rem 1rem 2rem !important; }
+  .block-container { padding: 3rem 1rem 2rem !important; }
   .workspace-header { padding: 18px !important; }
   .equi-topbar { flex-wrap: wrap; gap: 8px; }
 }
@@ -10547,9 +10547,22 @@ def _render_emp_overview_view() -> None:
     st.markdown("<br>", unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown("##### Recent 7-Day Sentiment Rhythm")
-        chart_df = df.dropna(subset=["created_at"]).sort_values("created_at").tail(20)
+        chart_df = df.dropna(subset=["created_at"]).sort_values("created_at").tail(20).copy()
         if not chart_df.empty:
-            fig = px.area(chart_df, x="created_at", y="compound_score", markers=True, template="plotly_white")
+            span_seconds = (chart_df["created_at"].max() - chart_df["created_at"].min()).total_seconds()
+            if span_seconds < 120:
+                chart_df["entry_seq"] = [f"#{i + 1}" for i in range(len(chart_df))]
+                chart_df["time_label"] = chart_df["created_at"].dt.strftime("%b %d, %H:%M:%S")
+                fig = px.area(
+                    chart_df,
+                    x="entry_seq",
+                    y="compound_score",
+                    markers=True,
+                    hover_data={"time_label": True, "entry_seq": False},
+                    template="plotly_white",
+                )
+            else:
+                fig = px.area(chart_df, x="created_at", y="compound_score", markers=True, template="plotly_white")
             fig.update_layout(height=250, margin={"l": 10, "r": 10, "t": 10, "b": 10}, yaxis_range=[-1.05, 1.05], xaxis_title="", yaxis_title="Sentiment (-1 to +1)")
             st.plotly_chart(fig, width="stretch")
 
