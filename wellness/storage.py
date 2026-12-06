@@ -218,6 +218,23 @@ def register_user(connection: sqlite3.Connection, name: str, email: str, passwor
         raise InputValidationError("An account with that email already exists.") from exc
 
 
+def get_user_by_email(connection: sqlite3.Connection, email: str) -> dict[str, Any] | None:
+    """Return user metadata dict for an existing email, or None if not found."""
+    clean_email = email.strip().lower()
+    row = connection.execute(
+        "SELECT id, name, email, role FROM users WHERE email = ?",
+        (clean_email,),
+    ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": int(row["id"]),
+        "name": str(row["name"]),
+        "email": str(row["email"]),
+        "role": normalize_role(row["role"]),
+    }
+
+
 def set_user_role(connection: sqlite3.Connection, email: str, role: str) -> bool:
     """Trusted server/CLI helper to promote or demote an existing user's persisted role."""
     clean_email = email.strip().lower()
