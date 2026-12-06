@@ -10646,18 +10646,55 @@ def _render_emp_trends_view() -> None:
     c1, c2 = st.columns(2, gap="medium")
     with c1, st.container(border=True):
         st.markdown("##### Top Detected Emotions")
-        ec = sub_df["dominant_emotion"].fillna("neutral").str.capitalize().value_counts().reset_index()
+        raw_emotions = sub_df["dominant_emotion"].fillna("neutral").str.strip().str.lower()
+        baseline_count = int(raw_emotions.isin(["unclassified", "none", ""]).sum())
+        signal_emotions = raw_emotions[~raw_emotions.isin(["unclassified", "none", ""])]
+        if not signal_emotions.empty:
+            ec = signal_emotions.str.capitalize().value_counts().reset_index()
+        else:
+            ec = pd.DataFrame([{"Emotion": "Steady / Baseline", "Count": len(sub_df)}])
         ec.columns = ["Emotion", "Count"]
-        fig1 = px.bar(ec, x="Emotion", y="Count", color="Emotion", template="plotly_white")
-        fig1.update_layout(showlegend=False, height=300)
+        emo_color_map = {
+            "Joy": "#0f766e",
+            "Gratitude": "#14b8a6",
+            "Love": "#0d9488",
+            "Neutral": "#64748b",
+            "Steady / Baseline": "#94a3b8",
+            "Surprise": "#0284c7",
+            "Fatigue": "#d97706",
+            "Fear": "#f59e0b",
+            "Sadness": "#6366f1",
+            "Anger": "#e11d48",
+        }
+        fig1 = px.bar(
+            ec,
+            x="Emotion",
+            y="Count",
+            text="Count",
+            color="Emotion",
+            color_discrete_map=emo_color_map,
+            template="plotly_white",
+        )
+        fig1.update_traces(textposition="outside")
+        fig1.update_layout(showlegend=False, height=285, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
         st.plotly_chart(fig1, width="stretch")
+        if baseline_count > 0 and not signal_emotions.empty:
+            st.caption(f"Showing specific emotion signals · {baseline_count} calm/baseline entries omitted")
 
     with c2, st.container(border=True):
         st.markdown("##### Sentiment Proportion")
         sc = sub_df["sentiment_label"].fillna("neutral").str.capitalize().value_counts().reset_index()
         sc.columns = ["Sentiment", "Count"]
-        fig2 = px.pie(sc, names="Sentiment", values="Count", hole=0.45, template="plotly_white")
-        fig2.update_layout(height=300)
+        fig2 = px.pie(
+            sc,
+            names="Sentiment",
+            values="Count",
+            hole=0.48,
+            color="Sentiment",
+            color_discrete_map={"Positive": "#0f766e", "Neutral": "#94a3b8", "Negative": "#e11d48"},
+            template="plotly_white",
+        )
+        fig2.update_layout(height=300, margin={"l": 10, "r": 10, "t": 10, "b": 10})
         st.plotly_chart(fig2, width="stretch")
 
 
