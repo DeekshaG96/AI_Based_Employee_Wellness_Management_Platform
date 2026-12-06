@@ -2384,86 +2384,77 @@ def _render_decline_reason_box(
 
 
 def render_landing_hero_3d() -> str:
-    """Return an ultra-classy, interactive Three.js 3D Zen Crystal Orb centerpiece for the landing page."""
+    """Return a calm, interactive Three.js 3D Sage Sanctuary Orb for the landing page."""
     return """
     <!DOCTYPE html>
     <html lang="en">
     <head>
       <meta charset="utf-8">
-      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,400&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
       <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
       <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
           background: transparent;
           font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-          color: #0f172a;
+          color: #202923;
           overflow: hidden;
-          height: 335px;
+          height: 270px;
           user-select: none;
         }
         .hero-3d-card {
           width: 100%;
           height: 100%;
-          border-radius: 20px;
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 253, 250, 0.78) 55%, rgba(241, 245, 249, 0.72) 100%);
-          border: 1.5px solid rgba(204, 251, 241, 0.85);
-          box-shadow: 0 14px 34px -8px rgba(15, 118, 110, 0.12), 0 2px 8px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+          border-radius: 16px;
+          background: linear-gradient(180deg, #ffffff 0%, #f6f4ee 100%);
+          border: 1px solid #dce6da;
+          box-shadow: 0 4px 16px rgba(32, 41, 35, 0.05);
           position: relative;
           overflow: hidden;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
         }
         .card-topbar {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          padding: 10px 16px 2px;
+          padding: 10px 14px 2px;
           z-index: 5;
         }
         .aura-badge {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: rgba(240, 253, 250, 0.95);
-          border: 1px solid rgba(45, 212, 191, 0.6);
-          color: #0f766e;
+          background: #f1f5ef;
+          border: 1px solid #dce6da;
+          color: #294437;
           font-size: 10px;
           font-weight: 700;
-          padding: 3px 11px;
+          padding: 3px 10px;
           border-radius: 9999px;
           text-transform: uppercase;
-          letter-spacing: 0.08em;
-          box-shadow: 0 2px 6px rgba(15, 118, 110, 0.06);
+          letter-spacing: 0.06em;
         }
         .pulse-dot {
-          width: 7px;
-          height: 7px;
+          width: 6px;
+          height: 6px;
           border-radius: 50%;
-          background: #14b8a6;
-          animation: pulse3D 2s infinite ease-in-out;
-        }
-        @keyframes pulse3D {
-          0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.5); }
-          50% { transform: scale(1.2); opacity: 0.8; box-shadow: 0 0 0 5px rgba(20, 184, 166, 0); }
+          background: #42634e;
         }
         .hint-badge {
           font-size: 9.5px;
           font-family: 'JetBrains Mono', monospace;
-          color: #64748b;
-          background: rgba(255, 255, 255, 0.9);
-          border: 1px solid #e2e8f0;
-          padding: 3px 9px;
-          border-radius: 8px;
+          color: #5c6b61;
+          background: #ffffff;
+          border: 1px solid #e3e8e1;
+          padding: 3px 8px;
+          border-radius: 7px;
           font-weight: 600;
-          letter-spacing: 0.02em;
         }
         #webgl-viewport {
-          height: 215px;
-          min-height: 215px;
+          height: 175px;
+          min-height: 175px;
           width: 100%;
           cursor: grab;
           position: relative;
@@ -2472,7 +2463,7 @@ def render_landing_hero_3d() -> str:
           cursor: grabbing;
         }
         .card-bottombar {
-          padding: 6px 14px 12px;
+          padding: 4px 14px 10px;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -2482,26 +2473,26 @@ def render_landing_hero_3d() -> str:
           display: flex;
           align-items: center;
           gap: 10px;
-          background: rgba(255, 255, 255, 0.95);
-          border: 1px solid rgba(204, 251, 241, 0.85);
+          background: #ffffff;
+          border: 1px solid #e3e8e1;
           border-radius: 9999px;
-          padding: 6px 14px;
-          font-size: 11.5px;
-          color: #0f766e;
+          padding: 5px 12px;
+          font-size: 11px;
+          color: #294437;
           font-weight: 600;
-          box-shadow: 0 2px 8px rgba(15, 118, 110, 0.06);
           width: 100%;
           justify-content: space-between;
         }
         .touch-tag {
           font-size: 9px;
           text-transform: uppercase;
-          background: linear-gradient(135deg, #ccfbf1, #99f6e4);
-          color: #0f766e;
+          background: #f1f5ef;
+          border: 1px solid #dce6da;
+          color: #294437;
           padding: 3px 8px;
           border-radius: 9999px;
           font-weight: 700;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.04em;
           white-space: nowrap;
           cursor: pointer;
         }
@@ -2512,15 +2503,15 @@ def render_landing_hero_3d() -> str:
         <div class="card-topbar">
           <div class="aura-badge">
             <span class="pulse-dot"></span>
-            <span>Live 3D Sanctuary Aura</span>
+            <span>Sanctuary Companion</span>
           </div>
-          <span class="hint-badge">Touch & Orbit 3D</span>
+          <span class="hint-badge">Drag to Orbit</span>
         </div>
         <div id="webgl-viewport"></div>
         <div class="card-bottombar">
           <div class="affirmation-pill">
-            <span id="affirmation-msg">"Breathe in serene calm · Release all tension."</span>
-            <span class="touch-tag">Click to Pulse</span>
+            <span id="affirmation-msg">"Breathe in calm · Release what weighs on you."</span>
+            <span class="touch-tag">Pulse</span>
           </div>
         </div>
       </div>
@@ -2530,133 +2521,82 @@ def render_landing_hero_3d() -> str:
         var container = document.getElementById('webgl-viewport');
         if (!container || typeof THREE === 'undefined') return;
 
+        var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var width = container.clientWidth || 440;
-        var height = 250;
+        var height = 175;
 
         var scene = new THREE.Scene();
-        var camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 1000);
-        camera.position.z = 4.3;
+        var camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 1000);
+        camera.position.z = 4.2;
 
         var renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
         renderer.setSize(width, height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         container.appendChild(renderer.domElement);
 
-        var ambLight = new THREE.AmbientLight(0xffffff, 1.3);
+        // Soft natural studio lighting (warm ivory + sage highlights)
+        var ambLight = new THREE.AmbientLight(0xfaf8f4, 0.95);
         scene.add(ambLight);
 
-        var pLight1 = new THREE.PointLight(0x14b8a6, 3.2, 40);
-        pLight1.position.set(3, 3.5, 3);
-        scene.add(pLight1);
+        var keyLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+        keyLight.position.set(3.2, 4.0, 3.5);
+        scene.add(keyLight);
 
-        var pLight2 = new THREE.PointLight(0xf59e0b, 2.0, 40);
-        pLight2.position.set(-3, -2.5, 2);
-        scene.add(pLight2);
-
-        var pLight3 = new THREE.PointLight(0x38bdf8, 1.6, 40);
-        pLight3.position.set(0, 4, -2);
-        scene.add(pLight3);
+        var fillLight = new THREE.DirectionalLight(0xdce6da, 0.55);
+        fillLight.position.set(-3.0, -1.5, 2.5);
+        scene.add(fillLight);
 
         var masterGroup = new THREE.Group();
 
-        // 1. Faceted Emerald-Teal Icosahedron Crystal
-        var crystalGeo = new THREE.IcosahedronGeometry(0.92, 0);
-        var crystalMat = new THREE.MeshPhongMaterial({
-          color: 0x0f766e,
-          emissive: 0x044e47,
-          specular: 0x99f6e4,
-          shininess: 110,
-          transparent: true,
-          opacity: 0.88,
-          flatShading: true
+        // 1. Smooth Muted-Sage Ceramic Breathing Orb
+        var orbGeo = new THREE.SphereGeometry(0.92, 48, 48);
+        var orbMat = new THREE.MeshStandardMaterial({
+          color: 0x6b8f71,
+          roughness: 0.44,
+          metalness: 0.04
         });
-        var crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
+        var crystalMesh = new THREE.Mesh(orbGeo, orbMat);
         masterGroup.add(crystalMesh);
 
-        // 2. Translucent Cyan Wireframe Lattice
-        var wireGeo = new THREE.IcosahedronGeometry(0.94, 0);
-        var wireMat = new THREE.MeshBasicMaterial({
-          color: 0x5eead4,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.40
-        });
-        var wireMesh = new THREE.Mesh(wireGeo, wireMat);
-        masterGroup.add(wireMesh);
-
-        // 3. Radiant Octahedral Amber-Gold Heart
-        var innerGeo = new THREE.OctahedronGeometry(0.44, 0);
-        var innerMat = new THREE.MeshPhongMaterial({
-          color: 0xfef08a,
-          emissive: 0xd97706,
-          shininess: 100,
-          flatShading: true
-        });
-        var innerMesh = new THREE.Mesh(innerGeo, innerMat);
-        masterGroup.add(innerMesh);
-
-        // 4. Ethereal Celestial Halos (Permanent Open Ellipses - No Slash / No Edge-on Flip)
+        // 2. Subtle Warm-Ivory & Forest-Green Orbit Rings
         var haloGroup = new THREE.Group();
-        haloGroup.rotation.x = 1.15; // Stable ~66-degree incline relative to camera
+        haloGroup.rotation.x = 1.18;
         scene.add(haloGroup);
 
-        var ring1Geo = new THREE.TorusGeometry(1.48, 0.018, 20, 90);
-        var ring1Mat = new THREE.MeshPhongMaterial({
-          color: 0x2dd4bf,
-          emissive: 0x0f766e,
-          specular: 0xffffff,
-          shininess: 120,
+        var ring1Geo = new THREE.TorusGeometry(1.36, 0.016, 24, 96);
+        var ring1Mat = new THREE.MeshStandardMaterial({
+          color: 0x8aa88e,
+          roughness: 0.5,
+          metalness: 0.05,
           transparent: true,
-          opacity: 0.65
+          opacity: 0.72
         });
         var ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
         haloGroup.add(ring1);
 
-        var ring2Geo = new THREE.TorusGeometry(1.70, 0.012, 20, 90);
-        var ring2Mat = new THREE.MeshPhongMaterial({
-          color: 0x99f6e4,
-          emissive: 0x0f766e,
-          specular: 0xffffff,
-          shininess: 120,
+        var ring2Geo = new THREE.TorusGeometry(1.56, 0.011, 24, 96);
+        var ring2Mat = new THREE.MeshStandardMaterial({
+          color: 0x294437,
+          roughness: 0.55,
+          metalness: 0.05,
           transparent: true,
-          opacity: 0.42
+          opacity: 0.35
         });
         var ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
         haloGroup.add(ring2);
 
-        // 5. Orbiting Luminous Pearl
-        var satGeo = new THREE.SphereGeometry(0.08, 20, 20);
-        var satMat = new THREE.MeshPhongMaterial({
-          color: 0xffffff,
-          emissive: 0x5eead4,
-          specular: 0xffffff,
-          shininess: 100
+        // 3. Calm Warm-Ivory Pearl Accent
+        var satGeo = new THREE.SphereGeometry(0.068, 24, 24);
+        var satMat = new THREE.MeshStandardMaterial({
+          color: 0xfaf8f4,
+          roughness: 0.3,
+          metalness: 0.05
         });
         var satellite = new THREE.Mesh(satGeo, satMat);
         masterGroup.add(satellite);
 
-        // 6. Floating Ambient Stardust Constellation
-        var pCount = 110;
-        var pGeo = new THREE.BufferGeometry();
-        var pPos = new Float32Array(pCount * 3);
-        for (var i = 0; i < pCount * 3; i += 3) {
-          pPos[i] = (Math.random() - 0.5) * 7.5;
-          pPos[i+1] = (Math.random() - 0.5) * 5.5;
-          pPos[i+2] = (Math.random() - 0.5) * 5.5;
-        }
-        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-        var pMat = new THREE.PointsMaterial({
-          color: 0x2dd4bf,
-          size: 0.065,
-          transparent: true,
-          opacity: 0.75
-        });
-        var particles = new THREE.Points(pGeo, pMat);
-        scene.add(particles);
-
         scene.add(masterGroup);
 
-        // Mouse Parallax & Drag Orbit Physics
         var isDragging = false;
         var prevMouseX = 0, prevMouseY = 0;
         var targetRotX = 0, targetRotY = 0;
@@ -2667,32 +2607,22 @@ def render_landing_hero_3d() -> str:
           prevMouseX = e.clientX;
           prevMouseY = e.clientY;
         });
-        window.addEventListener('mouseup', function() {
-          isDragging = false;
-        });
+        window.addEventListener('mouseup', function() { isDragging = false; });
         window.addEventListener('mousemove', function(e) {
           if (isDragging) {
-            var dx = e.clientX - prevMouseX;
-            var dy = e.clientY - prevMouseY;
-            targetRotY += dx * 0.01;
-            targetRotX += dy * 0.01;
+            targetRotY += (e.clientX - prevMouseX) * 0.01;
+            targetRotX += (e.clientY - prevMouseY) * 0.01;
             prevMouseX = e.clientX;
             prevMouseY = e.clientY;
           }
         });
-
-        // Ambient Mouse Hover Parallax Tilt
         container.addEventListener('mousemove', function(e) {
-          if (!isDragging) {
+          if (!isDragging && !reducedMotion) {
             var rect = container.getBoundingClientRect();
-            var mx = (e.clientX - rect.left) / rect.width - 0.5;
-            var my = (e.clientY - rect.top) / rect.height - 0.5;
-            targetRotY = mx * 0.55;
-            targetRotX = my * 0.40;
+            targetRotY = ((e.clientX - rect.left) / rect.width - 0.5) * 0.35;
+            targetRotX = ((e.clientY - rect.top) / rect.height - 0.5) * 0.25;
           }
         });
-
-        // Touch support for mobile and tablets
         container.addEventListener('touchstart', function(e) {
           if (e.touches.length === 1) {
             isDragging = true;
@@ -2700,40 +2630,33 @@ def render_landing_hero_3d() -> str:
             prevMouseY = e.touches[0].clientY;
           }
         }, { passive: true });
-        window.addEventListener('touchend', function() {
-          isDragging = false;
-        });
+        window.addEventListener('touchend', function() { isDragging = false; });
         window.addEventListener('touchmove', function(e) {
           if (isDragging && e.touches.length === 1) {
-            var dx = e.touches[0].clientX - prevMouseX;
-            var dy = e.touches[0].clientY - prevMouseY;
-            targetRotY += dx * 0.012;
-            targetRotX += dy * 0.012;
+            targetRotY += (e.touches[0].clientX - prevMouseX) * 0.01;
+            targetRotX += (e.touches[0].clientY - prevMouseY) * 0.01;
             prevMouseX = e.touches[0].clientX;
             prevMouseY = e.touches[0].clientY;
           }
         }, { passive: true });
 
-        // Click Pulse Affirmation Wave
         var isPulsing = false;
         var pulseTimer = 0;
         var affirmations = [
-          '"Breathe in serene calm · Release all tension."',
-          '"Equanimity in every thought · Grounded clarity."',
-          '"Your mindful presence elevates those around you."',
-          '"Stillness is the sanctuary of your creativity."',
-          '"Centered, focused, resilient, and at peace."'
+          '"Breathe in calm · Release what weighs on you."',
+          '"Grounded clarity in every mindful pause."',
+          '"Quiet focus brings steadiness to your day."',
+          '"Stillness is the foundation of resilience."',
+          '"Centered, balanced, and present."'
         ];
-
-        function triggerPulse() {
+        container.addEventListener('click', function() {
           isPulsing = true;
-          pulseTimer = 1.6;
+          pulseTimer = 1.4;
           var msgEl = document.getElementById('affirmation-msg');
           if (msgEl) {
             msgEl.textContent = affirmations[Math.floor(Math.random() * affirmations.length)];
           }
-        }
-        container.addEventListener('click', triggerPulse);
+        });
 
         var clock = new THREE.Clock();
         function animate() {
@@ -2741,51 +2664,39 @@ def render_landing_hero_3d() -> str:
           var delta = clock.getDelta();
           var t = clock.getElapsedTime();
 
-          // Organic Pranayama Diaphragmatic Breathing
-          var breathScale = 1.0 + 0.06 * Math.sin(t * 1.3);
-          if (isPulsing) {
+          var breathScale = reducedMotion ? 1.0 : (1.0 + 0.035 * Math.sin(t * 0.85));
+          if (isPulsing && !reducedMotion) {
             pulseTimer -= delta;
-            breathScale += 0.10 * Math.sin(t * 14);
-            crystalMat.emissive.setHex(0xb45309);
-            crystalMat.color.setHex(0x5eead4);
-            pMat.size = 0.095;
+            breathScale += 0.035 * Math.sin(t * 6);
+            orbMat.color.setHex(0x42634e);
             if (pulseTimer <= 0) {
               isPulsing = false;
-              crystalMat.emissive.setHex(0x044e47);
-              crystalMat.color.setHex(0x0f766e);
-              pMat.size = 0.065;
+              orbMat.color.setHex(0x6b8f71);
             }
           }
-
           crystalMesh.scale.set(breathScale, breathScale, breathScale);
-          wireMesh.scale.set(breathScale, breathScale, breathScale);
-          innerMesh.rotation.y -= delta * 0.9;
-          innerMesh.rotation.x += delta * 0.6;
 
-          // Celestial Orbit Halos (Spinning in-plane: perfectly open ellipses, zero slash!)
-          ring1.rotation.z += delta * 0.22;
-          ring2.rotation.z -= delta * 0.16;
+          if (!reducedMotion) {
+            ring1.rotation.z += delta * 0.12;
+            ring2.rotation.z -= delta * 0.08;
+            var satAngle = t * 0.65;
+            satellite.position.set(
+              Math.cos(satAngle) * 1.42,
+              Math.sin(satAngle * 0.7) * 0.35,
+              Math.sin(satAngle) * 1.42
+            );
+            masterGroup.position.y = Math.sin(t * 0.75) * 0.05;
+            masterGroup.rotation.y = curRotY + t * 0.10;
+          } else {
+            satellite.position.set(1.42, 0.15, 0.0);
+            masterGroup.rotation.y = curRotY;
+          }
+
           haloGroup.position.y = masterGroup.position.y;
           haloGroup.rotation.y = curRotY * 0.4;
-
-          // Satellite pearl path
-          var satAngle = t * 1.4;
-          satellite.position.set(
-            Math.cos(satAngle) * 1.55,
-            Math.sin(satAngle * 0.8) * 0.5,
-            Math.sin(satAngle) * 1.55
-          );
-
-          // Particles gentle drift
-          particles.rotation.y += delta * 0.03;
-
-          // Smooth damping rotation physics
           curRotX += (targetRotX - curRotX) * 0.07;
           curRotY += (targetRotY - curRotY) * 0.07;
-
-          masterGroup.position.y = Math.sin(t * 1.1) * 0.08;
-          masterGroup.rotation.y = curRotY + t * 0.18;
-          masterGroup.rotation.x = curRotX + Math.sin(t * 0.5) * 0.06;
+          masterGroup.rotation.x = curRotX;
 
           renderer.render(scene, camera);
         }
@@ -2793,10 +2704,9 @@ def render_landing_hero_3d() -> str:
 
         window.addEventListener('resize', function() {
           var w = container.clientWidth || 440;
-          var h = 250;
-          camera.aspect = w / h;
+          camera.aspect = w / height;
           camera.updateProjectionMatrix();
-          renderer.setSize(w, h);
+          renderer.setSize(w, height);
         });
       })();
       </script>
@@ -2924,10 +2834,14 @@ def render_landing_and_auth():
 .stApp {
     background: linear-gradient(180deg, #faf8f4 0%, #f4f1ea 100%) !important;
     min-height: 100vh;
+    overflow-x: hidden;
+}
+[data-testid="stAppViewContainer"] {
+    overflow-x: hidden;
 }
 [data-testid="stMainBlockContainer"], .block-container {
-    padding-top: 4.75rem !important;
-    padding-bottom: 2.5rem !important;
+    padding-top: 4.5rem !important;
+    padding-bottom: 1.75rem !important;
     max-width: 1220px !important;
 }
 /* Brand Header Bar */
@@ -2935,9 +2849,9 @@ def render_landing_and_auth():
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 0.75rem;
-    margin-bottom: 22px;
-    padding-bottom: 12px;
+    margin-top: 0.25rem;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
     border-bottom: 1px solid #dce6da;
 }
 .brand-left {
@@ -3309,33 +3223,33 @@ table tbody tr:hover td {
     # Left Column: Serene, Inspiring High-Class Wellness Presentation
     with col_hero:
         st.markdown("""
-<div style="padding-top: 6px;">
-    <div style="display: inline-flex; align-items: center; gap: 8px; background: #f1f5ef; border: 1px solid #dce6da; padding: 5px 14px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; color: #294437; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px;">
+<div style="padding-top: 2px;">
+    <div style="display: inline-flex; align-items: center; gap: 8px; background: #f1f5ef; border: 1px solid #dce6da; padding: 4px 12px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; color: #294437; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">
         🍃 Serene Mindfulness &amp; Emotional Resilience
     </div>
-    <h1 style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; color: #202923; line-height: 1.15; margin: 0 0 16px 0; letter-spacing: -0.025em;">
+    <h1 style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-size: clamp(1.8rem, 2.7vw, 2.4rem); font-weight: 700; color: #202923; line-height: 1.15; margin: 0 0 10px 0; letter-spacing: -0.025em;">
         Cultivate Inner Calm,<br>
         <span style="color: #42634e;">
             Elevate Emotional Clarity
         </span>
     </h1>
-    <p style="font-size: 1.0rem; color: #4d5a50; line-height: 1.7; max-width: 500px; margin-bottom: 18px;">
-        Leave the noise of everyday pressure at the door. Step into a calm, private wellness space designed to support emotional clarity through gentle breathwork, restorative yoga remedies, and reflective journaling.
+    <p style="font-size: 0.94rem; color: #4d5a50; line-height: 1.6; max-width: 500px; margin-bottom: 12px;">
+        Step into a calm, private wellness space designed to support emotional clarity through gentle breathwork, restorative yoga remedies, and reflective journaling.
     </p>
 </div>
 """, unsafe_allow_html=True)
 
         try:
-            render_iframe(render_landing_hero_3d(), height=350)
+            render_iframe(render_landing_hero_3d(), height=280)
         except Exception:
             pass
 
-    # Right Column: Unified Luxury Frosted Glass Sign-in Card
+    # Right Column: Unified Calm Sign-in Card
     with col_card, st.container(border=True):
         st.markdown("""
-<div style="text-align: center; margin-bottom: 14px;">
-    <div class="disney-brand-title" style="font-size: 2.55rem; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
-    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.02rem; color: #42634e; margin-top: 2px;">
+<div style="text-align: center; margin-bottom: 10px;">
+    <div class="disney-brand-title" style="font-size: 2.15rem !important; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
+    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 0.96rem; color: #42634e; margin-top: 2px;">
         Emotional Wellness Sanctuary
     </div>
 </div>
