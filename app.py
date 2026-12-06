@@ -7463,7 +7463,7 @@ def render_equiai_companion_view():
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     {engine_badge}
-                    <span style="background: #fdf4ff; border: 1px solid #f0abfc; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #a21caf;">🌐 {INDIAN_LANGUAGES.get(st.session_state.get('app_language', 'en'), '🇬🇧 English')}</span>
+                    <span style="background: #fdf4ff; border: 1px solid #f0abfc; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #a21caf;">{INDIAN_LANGUAGES.get(st.session_state.get('app_language', 'en'), '🌐 English')}</span>
                     <span style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: #166534;">🧠 Context-Aware Memory</span>
                 </div>
             </div>
@@ -7472,22 +7472,34 @@ def render_equiai_companion_view():
         unsafe_allow_html=True,
     )
 
-    # Context Memory Diagnostic Card
-    last_rep = st.session_state.get("last_analysis_report")
-    dominant_str = last_rep.get("predicted_emotion", "Neutral").capitalize() if last_rep else "Centered Equilibrium"
-    comp_score = f"{last_rep.get('compound_score', 0.0):+.3f}" if last_rep else "+0.150"
-    user_name = escape(str(st.session_state.get("user_name", "Member")))
-
+    # Context Memory Diagnostic Card (backed by real user history, not hardcoded defaults)
+    entries: list[dict[str, Any]] = []
     try:
         if st.session_state.get("user_id") and st.session_state.get("api_token"):
             entries = api_history(st.session_state.user_id, st.session_state.api_token)
-            entry_count = len(entries)
         else:
-            entry_count = len(st.session_state.get("local_history", []))
+            entries = list(st.session_state.get("local_history", []))
     except Exception:
-        entry_count = len(st.session_state.get("local_history", []))
-    if not entry_count:
-        entry_count = 5
+        entries = list(st.session_state.get("local_history", []))
+    entry_count = len(entries)
+
+    last_rep = st.session_state.get("last_analysis_report")
+    if last_rep:
+        raw_emo = str(last_rep.get("dominant_emotion") or last_rep.get("predicted_emotion") or "neutral").strip().lower()
+        comp_val = float(
+            (last_rep.get("sentiment_scores") or {}).get("compound", last_rep.get("compound_score", 0.0))
+        )
+    elif entries:
+        latest_row = entries[0]
+        raw_emo = str(latest_row.get("dominant_emotion") or "neutral").strip().lower()
+        comp_val = float(latest_row.get("compound_score") or 0.0)
+    else:
+        raw_emo = "steady"
+        comp_val = 0.0
+
+    dominant_str = "Steady" if raw_emo in ("", "unclassified", "none") else raw_emo.capitalize()
+    comp_score = f"{comp_val:+.3f}"
+    user_name = escape(str(st.session_state.get("user_name", "Member")))
 
     with st.container(border=True):
         st.markdown(
@@ -7496,7 +7508,7 @@ def render_equiai_companion_view():
                 <div>
                     <span style="font-size: 0.72rem; font-weight: 700; color: #0d9488; text-transform: uppercase; letter-spacing: 0.08em;">🌟 Active Context State</span>
                     <div style="font-size: 0.90rem; color: #0f172a; font-weight: 700; margin-top: 2px;">
-                        Member: <span style="color: #0f766e;">{user_name}</span> · Latest State: <span style="color: #0f766e;">{dominant_str} ({comp_score})</span> · 3-Day Reflection Streak
+                        Member: <span style="color: #0f766e;">{user_name}</span> · Latest State: <span style="color: #0f766e;">{dominant_str} ({comp_score})</span> · {entry_count} Reflections Saved
                     </div>
                 </div>
                 <span style="font-size: 0.76rem; color: #64748b; font-style: italic;">“EquiAI reads your active state to offer compassionate, grounded co-reflection.”</span>
