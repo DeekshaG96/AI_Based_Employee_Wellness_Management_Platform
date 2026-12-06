@@ -3558,8 +3558,8 @@ table tbody tr:hover td {
 
             st.markdown(
                 '<div class="equi-security-note">'
-                '🔒 <strong>Server-verified access:</strong> Administrator roles are confirmed by the backend via '
-                '<code>ADMIN_EMAILS</code> or <code>python -m wellness.cli --promote-admin</code>.'
+                '🔒 <strong>Restricted access:</strong> Administrator privileges are verified on the server. '
+                'Contact your workspace administrator if you require elevated access.'
                 '</div>',
                 unsafe_allow_html=True,
             )
