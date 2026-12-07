@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
 import os
 import secrets
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import requests
@@ -102,15 +103,62 @@ def _request(
     return body
 
 
+def _local_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _save_local_session(conn, token: str, user_id: int, role: str) -> None:
+    _LOCAL_SESSIONS[token] = (user_id, role)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS local_sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+        """
+    )
+    expires = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    conn.execute(
+        "INSERT OR REPLACE INTO local_sessions (token_hash, user_id, role, expires_at) VALUES (?, ?, ?, ?)",
+        (_local_token_hash(token), int(user_id), role, expires),
+    )
+    conn.commit()
+
+
 def _require_local_admin(token: str | None) -> int:
     """Verify administrator role for local SQLite fallback sessions."""
     from .storage import connect_database, normalize_role
 
-    if not token or token not in _LOCAL_SESSIONS:
+    if not token:
         raise ApiError("Administrator sign-in is required.")
-    uid, cached_role = _LOCAL_SESSIONS[token]
+
     conn = connect_database()
     try:
+        if token in _LOCAL_SESSIONS:
+            uid, cached_role = _LOCAL_SESSIONS[token]
+        else:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS local_sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    role TEXT NOT NULL,
+                    expires_at TEXT NOT NULL
+                )
+                """
+            )
+            sess_row = conn.execute(
+                "SELECT user_id, role, expires_at FROM local_sessions WHERE token_hash = ?",
+                (_local_token_hash(token),),
+            ).fetchone()
+            if sess_row is None:
+                raise ApiError("Administrator sign-in is required.")
+            uid = int(sess_row["user_id"])
+            cached_role = str(sess_row["role"])
+            _LOCAL_SESSIONS[token] = (uid, cached_role)
+
         row = conn.execute("SELECT role FROM users WHERE id = ?", (uid,)).fetchone()
         db_role = normalize_role(row["role"]) if row else normalize_role(cached_role)
     finally:
@@ -187,7 +235,7 @@ def register(name: str, email: str, password: str) -> dict[str, Any]:
         clean_email = email.strip().lower()
         role = "admin" if clean_email in admin_email_allowlist() else "employee"
         tok = secrets.token_urlsafe(24)
-        _LOCAL_SESSIONS[tok] = (uid, role)
+        _save_local_session(conn, tok, uid, role)
         _record_local_telemetry("POST", "/auth/register", t0, 200)
         _record_local_audit(uid, name.strip(), "USER_REGISTER", f"Registered account ({clean_email})")
         return {
@@ -219,7 +267,7 @@ def login(email: str, password: str) -> dict[str, Any]:
             raise ApiError("Invalid email or password.")
         uid, uname, urole = auth
         tok = secrets.token_urlsafe(24)
-        _LOCAL_SESSIONS[tok] = (uid, urole)
+        _save_local_session(conn, tok, uid, urole)
         _record_local_telemetry("POST", "/auth/login", t0, 200)
         _record_local_audit(
             uid,
@@ -283,7 +331,7 @@ def google_login(id_token: str) -> dict[str, Any]:
             if email in admin_email_allowlist():
                 urole = "admin"
         tok = secrets.token_urlsafe(24)
-        _LOCAL_SESSIONS[tok] = (uid, urole)
+        _save_local_session(conn, tok, uid, urole)
         _record_local_telemetry("POST", "/auth/google", t0, 200)
         _record_local_audit(
             uid,
@@ -303,6 +351,17 @@ def google_login(id_token: str) -> dict[str, Any]:
 def logout(token: str) -> None:
     if token:
         _LOCAL_SESSIONS.pop(token, None)
+        try:
+            from .storage import connect_database
+
+            conn = connect_database()
+            try:
+                conn.execute("DELETE FROM local_sessions WHERE token_hash = ?", (_local_token_hash(token),))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass
     if is_api_available():
         try:
             _request("POST", "/auth/logout", token=token)
