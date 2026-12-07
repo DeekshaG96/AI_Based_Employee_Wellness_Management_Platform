@@ -10246,6 +10246,55 @@ def _render_admin_users_view() -> None:
                         st.error(str(exc))
 
 
+    with st.container(border=True):
+        st.markdown("##### ➕ Add Team Member or Demo Cohort")
+        st.caption("Provision an employee account directly, or seed 5 sample team members with reflections to unlock k ≥ 5 anonymized analytics for demos.")
+        with st.form("adm_add_user_form"):
+            au1, au2, au3 = st.columns([1.2, 1.4, 1.1], gap="small")
+            with au1:
+                new_u_name = st.text_input("Full Name", placeholder="e.g. Maya Patel", key="adm_new_u_name")
+            with au2:
+                new_u_email = st.text_input("Email Address", placeholder="maya@company.com", key="adm_new_u_email")
+            with au3:
+                new_u_pw = st.text_input("Initial Password", type="password", placeholder="Min 8 chars", key="adm_new_u_pw")
+            add_u_sub = st.form_submit_button("Add Employee Account", type="primary")
+        if add_u_sub:
+            if not new_u_name.strip() or not new_u_email.strip() or len(new_u_pw) < 8:
+                st.warning("Enter name, valid email, and a password of at least 8 characters.")
+            else:
+                try:
+                    api_register(new_u_name.strip(), new_u_email.strip(), new_u_pw)
+                    st.toast(f"Added {new_u_email.strip()}", icon="✅")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Could not add user: {exc}")
+
+        if st.button("🌱 Seed 5 Sample Team Members (Demo k ≥ 5 Analytics)", key="adm_seed_demo_team_btn"):
+            sample_members = [
+                ("Maya Patel", "maya.patel@equimind.demo", "[Engineering] Grateful for smooth sprint collaboration and supportive code reviews today."),
+                ("Liam Chen", "liam.chen@equimind.demo", "[Product] Feeling focused and energized after our roadmap alignment session."),
+                ("Sofia Garcia", "sofia.garcia@equimind.demo", "[Design] Feeling overwhelmed by back-to-back reviews and tight prototype deadlines."),
+                ("Arjun Mehta", "arjun.mehta@equimind.demo", "[Engineering] Steady progress on API reliability; looking forward to an evening walk."),
+                ("Elena Ross", "elena.ross@equimind.demo", "[Operations] A bit fatigued after long meetings, though happy with the team milestone."),
+            ]
+            created_n = 0
+            with st.spinner("Seeding sample team members and anonymized reflections..."):
+                for s_name, s_email, s_note in sample_members:
+                    try:
+                        s_auth = api_register(s_name, s_email, "EquiMindDemo#2026")
+                        s_tok = s_auth.get("access_token")
+                        if s_tok:
+                            api_analyze(s_note, s_tok, s_note.split("]", 1)[0] + "]")
+                        created_n += 1
+                    except Exception:
+                        pass
+            if created_n > 0:
+                st.toast(f"Seeded {created_n} sample team members & check-ins!", icon="🌱")
+                st.rerun()
+            else:
+                st.info("Sample team members are already present in the directory.")
+
+
 def _render_admin_global_emotions_view() -> None:
     """Admin Console Screen 3: Global Anonymized Emotion Trends & Team Health Playbooks."""
     _render_saas_topbar("Admin Console", "Global Emotion Analytics", True)
@@ -10254,34 +10303,73 @@ def _render_admin_global_emotions_view() -> None:
 
     with t_org:
         try:
-            from wellness.api_client import get_database_entities
+            from wellness.api_client import get_admin_overview
 
-            entities = get_database_entities(token)
+            ov = get_admin_overview(token)
         except Exception as exc:
             st.error(f"Unable to load analytics: {exc}")
             return
-        mood_logs = entities.get("mood_logs") or []
-        if not mood_logs:
-            st.info("No anonymized emotion telemetry recorded yet.")
+
+        overall = ov.get("overall_aggregate") or {}
+        k_min = int(ov.get("k_anonymity_min") or 5)
+        distinct_u = int(overall.get("distinct_users") or 0)
+        total_chk = int(overall.get("total_checkins") or 0)
+
+        if overall.get("suppressed") or total_chk == 0:
+            st.info(
+                f"**k-Anonymity Privacy Protection (k ≥ {k_min}):** Currently **{distinct_u}** of **{k_min}** minimum unique contributors "
+                f"have logged check-ins ({total_chk} total reflections). Aggregate emotion charts unlock automatically once at least {k_min} unique members check in "
+                f"(or seed the 5 sample team members in **User Management**)."
+            )
         else:
-            df = pd.DataFrame(mood_logs)
-            if len(df) < 5:
-                st.warning("k-Anonymity Notice (k=5): Organization dataset currently has fewer than 5 records; treat patterns as early signals only.")
+            avg_c = overall.get("avg_compound_score")
+            _render_saas_kpi_grid(
+                [
+                    {"label": "Unique Contributors", "value": str(distinct_u), "sub": f"Meets k ≥ {k_min} privacy threshold"},
+                    {"label": "Total Check-ins", "value": str(total_chk), "sub": "Anonymized organization reflections"},
+                    {"label": "Org Mean Sentiment", "value": f"{float(avg_c):+.2f}" if avg_c is not None else "—", "sub": "Aggregate VADER compound"},
+                ],
+                cols=3,
+            )
+            st.markdown("<br>", unsafe_allow_html=True)
+            emo_counts = overall.get("emotion_counts") or {}
+            sent_counts = overall.get("sentiment_counts") or {}
+            filtered_emo = {k: v for k, v in emo_counts.items() if str(k).lower() not in ("unclassified", "none", "")}
+            if not filtered_emo:
+                filtered_emo = emo_counts
+
             c1, c2 = st.columns(2, gap="medium")
             with c1, st.container(border=True):
                 st.markdown("##### Dominant Emotion Counts")
-                emo_df = df["dominant_emotion"].fillna("neutral").str.capitalize().value_counts().reset_index()
-                emo_df.columns = ["Emotion", "Count"]
-                fig_e = px.bar(emo_df, x="Emotion", y="Count", color="Emotion", template="plotly_white")
-                fig_e.update_layout(showlegend=False, height=320)
-                st.plotly_chart(fig_e, width="stretch")
+                if filtered_emo:
+                    emo_df = pd.DataFrame(
+                        [{"Emotion": str(k).capitalize(), "Count": int(v)} for k, v in sorted(filtered_emo.items(), key=lambda x: x[1], reverse=True)]
+                    )
+                    fig_e = px.bar(emo_df, x="Emotion", y="Count", text="Count", template="plotly_white", color_discrete_sequence=["#42634e"])
+                    fig_e.update_traces(textposition="outside")
+                    fig_e.update_layout(showlegend=False, height=310, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
+                    st.plotly_chart(fig_e, width="stretch")
+                else:
+                    st.caption("No specific emotion spikes recorded yet.")
             with c2, st.container(border=True):
                 st.markdown("##### Sentiment Mix")
-                sent_df = df["sentiment_label"].fillna("neutral").str.capitalize().value_counts().reset_index()
-                sent_df.columns = ["Sentiment", "Count"]
-                fig_s = px.pie(sent_df, names="Sentiment", values="Count", hole=0.45, template="plotly_white")
-                fig_s.update_layout(height=320)
-                st.plotly_chart(fig_s, width="stretch")
+                if sent_counts:
+                    sent_df = pd.DataFrame(
+                        [{"Sentiment": str(k).capitalize(), "Count": int(v)} for k, v in sent_counts.items()]
+                    )
+                    fig_s = px.pie(
+                        sent_df,
+                        names="Sentiment",
+                        values="Count",
+                        hole=0.48,
+                        color="Sentiment",
+                        color_discrete_map={"Positive": "#294437", "Neutral": "#94a3b8", "Negative": "#e11d48"},
+                        template="plotly_white",
+                    )
+                    fig_s.update_layout(height=310, margin={"l": 10, "r": 10, "t": 10, "b": 10})
+                    st.plotly_chart(fig_s, width="stretch")
+                else:
+                    st.caption("No sentiment counts recorded yet.")
 
     with t_team:
         render_team_health_view()
@@ -10293,26 +10381,27 @@ def _render_admin_model_perf_view() -> None:
     go_path = Path("docs/goemotions-distilbert-evaluation.json")
     se_path = Path("docs/semeval-binary-polarity-89plus.json")
     go_data = json.loads(go_path.read_text(encoding="utf-8")) if go_path.exists() else {}
+    go_metrics = go_data.get("metrics") or go_data
     se_data = json.loads(se_path.read_text(encoding="utf-8")) if se_path.exists() else {}
 
     transformer_disabled = os.getenv("WELLNESS_DISABLE_TRANSFORMER", "0").strip().lower() in {"1", "true", "yes"}
     active_model_str = "Lexical Keyword Fallback (`WELLNESS_DISABLE_TRANSFORMER=1`)" if transformer_disabled else "Transformer (`bhadresh-savani/bert-base-go-emotion` with lexical fallback)"
 
-    st.info(f"**Active Runtime Emotion Estimator:** {active_model_str} · **Benchmark Dataset Below:** `{go_data.get('model_id', 'bhadresh-savani/bert-base-go-emotion')}` on GoEmotions test split (`n={go_data.get('examples', 5427)}`) & Polarity Subset (`n={se_data.get('evaluated_examples', 2306)}`).")
+    st.info(f"**Active Runtime Emotion Estimator:** {active_model_str} · **Benchmark Dataset Below:** `{go_data.get('model', go_data.get('model_id', 'bhadresh-savani/bert-base-go-emotion'))}` on GoEmotions test split (`n={go_metrics.get('examples', 5427)}`) & Polarity Subset (`n={se_data.get('evaluated_examples', 2306)}`).")
 
     _render_saas_kpi_grid(
         [
-            {"label": "Micro F1 (GoEmotions)", "value": f"{float(go_data.get('micro_f1', 0.0)) * 100:.2f}%", "sub": f"Micro P: {float(go_data.get('micro_precision', 0.0))*100:.1f}% · R: {float(go_data.get('micro_recall', 0.0))*100:.1f}%"},
-            {"label": "Macro F1 (28 Classes)", "value": f"{float(go_data.get('macro_f1', 0.0)) * 100:.2f}%", "sub": f"Exact match accuracy: {float(go_data.get('exact_match_accuracy', 0.0))*100:.2f}%"},
+            {"label": "Micro F1 (GoEmotions)", "value": f"{float(go_metrics.get('micro_f1', 0.0)) * 100:.2f}%", "sub": f"Micro P: {float(go_metrics.get('micro_precision', 0.0))*100:.1f}% · R: {float(go_metrics.get('micro_recall', 0.0))*100:.1f}%"},
+            {"label": "Macro F1 (28 Classes)", "value": f"{float(go_metrics.get('macro_f1', 0.0)) * 100:.2f}%", "sub": f"Exact match accuracy: {float(go_metrics.get('exact_match_accuracy', 0.0))*100:.2f}%"},
             {"label": "Binary Polarity Accuracy", "value": str(se_data.get("overall_accuracy_percentage", "86.86%")), "sub": f"Binary Macro F1: {se_data.get('macro_f1_percentage', '85.52%')}"},
         ],
         cols=3,
     )
 
     st.markdown("<br>", unsafe_allow_html=True)
-    per_label = go_data.get("per_label") or {}
-    thresh = go_data.get("threshold", 0.5)
-    total_ex = int(go_data.get("examples", 5427))
+    per_label = go_metrics.get("per_label") or {}
+    thresh = go_metrics.get("threshold", 0.5)
+    total_ex = int(go_metrics.get("examples", 5427))
 
     pill_palette = {
         "joy": ("#dbeafe", "#1d4ed8"),
