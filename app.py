@@ -10186,13 +10186,23 @@ def _render_admin_overview_view() -> None:
                 set_active_view("👥 User Management")
                 st.rerun()
         elif filtered_emo:
-            counts = pd.DataFrame(
-                [{"Emotion": str(k).capitalize(), "Count": int(v)} for k, v in sorted(filtered_emo.items(), key=lambda x: x[1], reverse=True)[:8]]
-            )
-            fig = px.bar(counts, x="Emotion", y="Count", text="Count", template="plotly_white", color_discrete_sequence=["#42634e"])
-            fig.update_traces(textposition="outside")
-            fig.update_layout(showlegend=False, height=250, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
-            st.plotly_chart(fig, width="stretch")
+            sorted_emos = sorted(filtered_emo.items(), key=lambda x: x[1], reverse=True)[:8]
+            max_emo_cnt = max((int(v) for _, v in sorted_emos), default=1) or 1
+            bars_html = ""
+            for emo_k, emo_v in sorted_emos:
+                pct_w = max(4.0, (int(emo_v) / max_emo_cnt) * 100.0)
+                bars_html += (
+                    f'<div style="margin-bottom:10px;">'
+                    f'<div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:600;color:#202923;margin-bottom:4px;">'
+                    f'<span>{escape(str(emo_k).capitalize())}</span>'
+                    f'<span style="color:#42634e;">{int(emo_v)}</span>'
+                    f'</div>'
+                    f'<div style="width:100%;height:8px;background:#edf0eb;border-radius:999px;overflow:hidden;">'
+                    f'<div style="width:{pct_w:.1f}%;height:100%;background:#42634e;border-radius:999px;"></div>'
+                    f'</div>'
+                    f'</div>'
+                )
+            st.markdown(bars_html, unsafe_allow_html=True)
         else:
             st.info("No reflection emotion signals recorded yet.")
 
@@ -10553,6 +10563,42 @@ def _render_admin_model_perf_view() -> None:
                         """,
                         unsafe_allow_html=True,
                     )
+
+    with st.container(border=True):
+        st.markdown("##### ⚡ Live Benchmark Testing")
+        st.caption("Measure how quickly the active NLP pipeline processes text entries (Milestone 4 Target: 500 entries in under 120 seconds).")
+        bm_c1, bm_c2 = st.columns([2.2, 1.0], gap="small")
+        with bm_c1:
+            bm_choice = st.selectbox(
+                "Number of entries",
+                ["50 entries · Quick check", "100 entries · Intermediate test", "500 entries · Milestone 4 target (< 120s)"],
+                index=2,
+                key="adm_benchmark_n_sel",
+            )
+        with bm_c2:
+            st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
+            run_bm = st.button("Run analysis benchmark", type="primary", width="stretch", key="adm_benchmark_run_btn")
+        if run_bm:
+            import time as _bm_time
+
+            from wellness.pipeline import analyze_text as _bm_analyze
+
+            n_entries = int(bm_choice.split(" ", 1)[0])
+            bm_samples = [
+                "I feel grateful for my supportive team and clear sprint goals today.",
+                "Feeling overwhelmed with back-to-back deadlines and meetings.",
+                "Calm and steady focus after taking a short mindful walk.",
+                "A bit fatigued after debugging, though relieved it is resolved.",
+                "Routine status update for the weekly project check-in.",
+            ]
+            t_bm0 = _bm_time.perf_counter()
+            with st.spinner(f"Running {n_entries}-entry pipeline benchmark..."):
+                for i_bm in range(n_entries):
+                    _bm_analyze(bm_samples[i_bm % len(bm_samples)])
+            dt_bm = max(0.001, _bm_time.perf_counter() - t_bm0)
+            rate_bm = n_entries / dt_bm
+            status_bm = "✅ Passed (< 120s target)" if dt_bm < 120.0 else "⚠️ Exceeded 120s"
+            st.success(f"**{n_entries} entries** completed in **{dt_bm:.2f}s** ({rate_bm:.1f} entries/sec) · {status_bm}")
 
     with st.expander("⚡ Live Multi-Model Inference Comparator (Baseline vs GoEmotions)", expanded=False):
         render_model_comparator_view()
