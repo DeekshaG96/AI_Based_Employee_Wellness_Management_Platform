@@ -10106,25 +10106,67 @@ def _render_admin_overview_view() -> None:
     k_min = int(overview.get("k_anonymity_min") or 5)
     distinct_u = int(overall.get("distinct_users") or stats.get("active_users", 0))
     total_analyses = int(overall.get("total_checkins") or 0)
+    accepted_n = int(stats.get("accepted_recommendations", 0))
+    rejected_n = int(stats.get("rejected_recommendations", 0))
+    total_fb = int(stats.get("total_feedback", 0))
+    recs_list = entities.get("recommendations") or []
 
-    st.markdown(
-        '<div class="equi-eyebrow">Enterprise Governance</div>'
-        '<h2 style="margin:0 0 6px 0; color:#202923; font-weight:800;">Executive Telemetry Overview</h2>'
-        '<p style="color:#4d5a50; margin-bottom:18px; font-size:0.90rem;">Real-time SQL counts, privacy-filtered activity signals, and measured endpoint response latency.</p>',
-        unsafe_allow_html=True,
-    )
+    h_l, h_r = st.columns([3.5, 0.8], gap="small")
+    with h_l:
+        st.markdown(
+            f'<div class="equi-eyebrow">Administration</div>'
+            f'<h2 style="margin:0 0 4px 0; color:#202923; font-weight:800;">Platform Analytics</h2>'
+            f'<p style="color:#4d5a50; margin-bottom:14px; font-size:0.88rem;">'
+            f'Aggregate usage and operational performance · Updated {datetime.now().strftime("%H:%M:%S")} · '
+            f'No journal or written feedback text is shown here.</p>',
+            unsafe_allow_html=True,
+        )
+    with h_r:
+        st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
+        if st.button("🔄 Refresh", key="adm_ov_refresh_btn", width="stretch"):
+            st.rerun()
 
     _render_saas_kpi_grid(
         [
-            {"label": "Registered Users", "value": str(stats.get("total_registered_users", 0)), "sub": "Verified accounts in database"},
+            {"label": "Registered Users", "value": str(stats.get("total_registered_users", 0)), "sub": "All registered accounts"},
             {"label": "Active Users", "value": str(stats.get("active_users", 0)), "sub": "Distinct users with reflection logs"},
-            {"label": "Total Analyses", "value": str(total_analyses), "sub": "Private reflection evaluations run"},
-            {"label": "Recommendations", "value": str(stats.get("recommendation_usage", 0)), "sub": "Personalized care plans served"},
-            {"label": "Acceptance Rate", "value": f"{accept_rate:.1f}%" if accept_rate is not None else "No data yet", "sub": f"{stats.get('total_feedback', 0)} user feedback decisions"},
-            {"label": "Avg API Latency", "value": f"{avg_ms:.1f} ms" if avg_ms is not None else "No data yet", "sub": f"Storage: {db_stat.get('backend', 'sqlite').upper()} · {api_perf.get('status', 'No data yet')}"},
+            {"label": "Saved Analyses", "value": str(total_analyses), "sub": "One per saved journal entry"},
+            {"label": "Recommendations Generated", "value": str(stats.get("recommendation_usage", 0)), "sub": "Current saved recommendation cards"},
         ],
-        cols=3,
+        cols=4,
     )
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    m_left, m_right = st.columns([1.0, 1.35], gap="medium")
+    with m_left, st.container(border=True):
+        st.markdown("##### Recommendation Feedback")
+        rate_str = f"{accept_rate:.1f}%" if accept_rate is not None else "No data yet"
+        st.markdown(
+            f'<div style="font-size:2.0rem; font-weight:800; color:#294437; line-height:1.1; margin:6px 0 4px 0;">{rate_str}</div>'
+            f'<div style="font-size:0.82rem; font-weight:600; color:#42634e; margin-bottom:10px;">Acceptance rate</div>'
+            f'<div style="font-size:0.82rem; color:#4d5a50; line-height:1.6;">'
+            f'Accepted: <strong>{accepted_n}</strong> · Declined: <strong>{rejected_n}</strong> · Total decisions: <strong>{total_fb}</strong>'
+            f'<br>Latency: <strong>{f"{avg_ms:.1f} ms" if avg_ms is not None else "—"}</strong> ({db_stat.get("backend", "sqlite").upper()})'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    with m_right, st.container(border=True):
+        st.markdown("##### Recommendation Usage")
+        st.caption("Saved cards generated each day · last 30 days · UTC")
+        if recs_list:
+            rec_dates = pd.to_datetime([r.get("created_at") for r in recs_list], errors="coerce", utc=True).dropna()
+            if not rec_dates.empty:
+                day_df = rec_dates.dt.strftime("%Y-%m-%d").value_counts().sort_index().reset_index()
+                day_df.columns = ["Date", "Cards"]
+                fig_u = px.bar(day_df, x="Date", y="Cards", text="Cards", template="plotly_white", color_discrete_sequence=["#42634e"])
+                fig_u.update_traces(textposition="outside")
+                fig_u.update_layout(showlegend=False, height=205, margin={"l": 8, "r": 8, "t": 14, "b": 8}, xaxis_title="", yaxis_title="")
+                st.plotly_chart(fig_u, width="stretch")
+            else:
+                st.info("No timestamped recommendation cards yet.")
+        else:
+            st.info("No recommendation usage logged yet (or suppressed until k ≥ 5 unique contributors).")
 
     st.markdown("<br>", unsafe_allow_html=True)
     c_left, c_right = st.columns([1.4, 1.0], gap="medium")
@@ -10149,7 +10191,7 @@ def _render_admin_overview_view() -> None:
             )
             fig = px.bar(counts, x="Emotion", y="Count", text="Count", template="plotly_white", color_discrete_sequence=["#42634e"])
             fig.update_traces(textposition="outside")
-            fig.update_layout(showlegend=False, height=280, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
+            fig.update_layout(showlegend=False, height=250, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
             st.plotly_chart(fig, width="stretch")
         else:
             st.info("No reflection emotion signals recorded yet.")
