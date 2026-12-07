@@ -10085,9 +10085,14 @@ def _render_admin_overview_view() -> None:
     _render_saas_topbar("Admin Console", "Admin Overview", True)
     token = st.session_state.get("api_token")
     try:
-        from wellness.api_client import get_admin_analytics, get_database_entities
+        from wellness.api_client import (
+            get_admin_analytics,
+            get_admin_overview,
+            get_database_entities,
+        )
 
         stats = get_admin_analytics(token)
+        overview = get_admin_overview(token)
         entities = get_database_entities(token)
     except Exception as exc:
         st.error(f"Unable to load administrator analytics: {exc}")
@@ -10097,11 +10102,15 @@ def _render_admin_overview_view() -> None:
     db_stat = stats.get("database_status") or {}
     accept_rate = stats.get("acceptance_rate")
     avg_ms = api_perf.get("avg_response_time_ms")
+    overall = overview.get("overall_aggregate") or {}
+    k_min = int(overview.get("k_anonymity_min") or 5)
+    distinct_u = int(overall.get("distinct_users") or stats.get("active_users", 0))
+    total_analyses = int(overall.get("total_checkins") or 0)
 
     st.markdown(
         '<div class="equi-eyebrow">Enterprise Governance</div>'
-        '<h2 style="margin:0 0 6px 0; color:#0f172a; font-weight:800;">Executive Telemetry Overview</h2>'
-        '<p style="color:#64748b; margin-bottom:18px; font-size:0.90rem;">Real-time SQL counts, privacy-filtered activity signals, and measured endpoint response latency.</p>',
+        '<h2 style="margin:0 0 6px 0; color:#202923; font-weight:800;">Executive Telemetry Overview</h2>'
+        '<p style="color:#4d5a50; margin-bottom:18px; font-size:0.90rem;">Real-time SQL counts, privacy-filtered activity signals, and measured endpoint response latency.</p>',
         unsafe_allow_html=True,
     )
 
@@ -10109,7 +10118,7 @@ def _render_admin_overview_view() -> None:
         [
             {"label": "Registered Users", "value": str(stats.get("total_registered_users", 0)), "sub": "Verified accounts in database"},
             {"label": "Active Users", "value": str(stats.get("active_users", 0)), "sub": "Distinct users with reflection logs"},
-            {"label": "Total Analyses", "value": str(len(entities.get("journals") or [])), "sub": "Private reflection evaluations run"},
+            {"label": "Total Analyses", "value": str(total_analyses), "sub": "Private reflection evaluations run"},
             {"label": "Recommendations", "value": str(stats.get("recommendation_usage", 0)), "sub": "Personalized care plans served"},
             {"label": "Acceptance Rate", "value": f"{accept_rate:.1f}%" if accept_rate is not None else "No data yet", "sub": f"{stats.get('total_feedback', 0)} user feedback decisions"},
             {"label": "Avg API Latency", "value": f"{avg_ms:.1f} ms" if avg_ms is not None else "No data yet", "sub": f"Storage: {db_stat.get('backend', 'sqlite').upper()} · {api_perf.get('status', 'No data yet')}"},
@@ -10119,18 +10128,31 @@ def _render_admin_overview_view() -> None:
 
     st.markdown("<br>", unsafe_allow_html=True)
     c_left, c_right = st.columns([1.4, 1.0], gap="medium")
-    mood_logs = entities.get("mood_logs") or []
+    emo_counts = overall.get("emotion_counts") or {}
+    filtered_emo = {k: v for k, v in emo_counts.items() if str(k).lower() not in ("unclassified", "none", "")}
+    if not filtered_emo:
+        filtered_emo = emo_counts
+
     with c_left, st.container(border=True):
         st.markdown("##### Aggregated Emotion Distribution")
-        if mood_logs:
-            df_m = pd.DataFrame(mood_logs)
-            counts = df_m["dominant_emotion"].fillna("neutral").str.capitalize().value_counts().reset_index()
-            counts.columns = ["Emotion", "Count"]
-            fig = px.bar(counts.head(8), x="Emotion", y="Count", color="Emotion", template="plotly_white")
-            fig.update_layout(showlegend=False, height=280, margin={"l": 10, "r": 10, "t": 10, "b": 10})
+        if overall.get("suppressed") or total_analyses == 0:
+            st.info(
+                f"**k-Anonymity Active (k ≥ {k_min}):** {distinct_u} of {k_min} minimum unique contributors "
+                f"logged ({total_analyses} reflections). Seed 5 sample team members in **User Management** to preview organization-wide charts."
+            )
+            if st.button("Open User Management & Seed Demo Team →", key="adm_ov_goto_users_btn"):
+                set_active_view("👥 User Management")
+                st.rerun()
+        elif filtered_emo:
+            counts = pd.DataFrame(
+                [{"Emotion": str(k).capitalize(), "Count": int(v)} for k, v in sorted(filtered_emo.items(), key=lambda x: x[1], reverse=True)[:8]]
+            )
+            fig = px.bar(counts, x="Emotion", y="Count", text="Count", template="plotly_white", color_discrete_sequence=["#42634e"])
+            fig.update_traces(textposition="outside")
+            fig.update_layout(showlegend=False, height=280, margin={"l": 10, "r": 10, "t": 18, "b": 10}, xaxis_title="")
             st.plotly_chart(fig, width="stretch")
         else:
-            st.info("No reflection records analyzed yet.")
+            st.info("No reflection emotion signals recorded yet.")
 
     with c_right, st.container(border=True):
         st.markdown("##### System Governance & Storage")
