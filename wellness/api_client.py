@@ -20,7 +20,54 @@ logger = logging.getLogger(__name__)
 
 _api_available: bool | None = None
 _last_check_time: float = 0.0
+_use_inprocess_api: bool = False
+_inprocess_client: Any = None
 _LOCAL_SESSIONS: dict[str, tuple[int, str]] = {}
+
+
+def _configured_secret(key: str) -> str:
+    try:
+        import streamlit as st
+
+        val = st.secrets.get(key)
+        if val:
+            return str(val).strip()
+    except Exception:
+        pass
+    return str(os.getenv(key, "") or "").strip()
+
+
+def _get_inprocess_client() -> Any:
+    """Return a lazy in-process FastAPI TestClient when DATABASE_URL is configured without a separate API server."""
+    global _inprocess_client
+    if _inprocess_client is not None:
+        return _inprocess_client
+    if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("TESTING") == "1":
+        return None
+    db_url = _configured_secret("DATABASE_URL")
+    if not db_url.lower().startswith("postgres"):
+        return None
+    for env_key in (
+        "DATABASE_URL",
+        "ADMIN_EMAILS",
+        "GOOGLE_CLIENT_ID",
+        "AUTH_SECRET",
+        "WELLNESS_DISABLE_TRANSFORMER",
+    ):
+        if not os.getenv(env_key):
+            secret_val = _configured_secret(env_key)
+            if secret_val:
+                os.environ[env_key] = secret_val
+    try:
+        from fastapi.testclient import TestClient
+
+        from wellness_api.main import app as fastapi_app
+
+        _inprocess_client = TestClient(fastapi_app)
+        return _inprocess_client
+    except Exception as exc:
+        logger.warning("In-process API bridge unavailable: %s", exc)
+        return None
 
 
 class ApiError(RuntimeError):
@@ -38,8 +85,8 @@ def api_url() -> str:
 
 
 def is_api_available() -> bool:
-    """Check if the external FastAPI server is responsive, caching positive checks for 30s."""
-    global _api_available, _last_check_time
+    """Check if the external FastAPI server is responsive, or fall back to in-process API when DATABASE_URL is set."""
+    global _api_available, _last_check_time, _use_inprocess_api
     now = time.time()
     cache_ttl = 30.0 if _api_available else 5.0
     if _api_available is not None and (now - _last_check_time < cache_ttl):
@@ -50,8 +97,21 @@ def is_api_available() -> bool:
     try:
         resp = requests.get(f"{base}/health", timeout=health_timeout)
         _api_available = resp.ok
+        _use_inprocess_api = False
     except Exception:
         _api_available = False
+        _use_inprocess_api = False
+        if is_local:
+            client = _get_inprocess_client()
+            if client is not None:
+                try:
+                    in_resp = client.get("/health")
+                    if in_resp.status_code < 400:
+                        _api_available = True
+                        _use_inprocess_api = True
+                except Exception:
+                    _api_available = False
+                    _use_inprocess_api = False
     _last_check_time = now
     return _api_available
 
@@ -77,25 +137,28 @@ def _request(
     headers = dict(kwargs.pop("headers", {}))
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    try:
-        response = requests.request(
-            method,
-            f"{api_url()}{path}",
-            headers=headers,
-            timeout=(1.0, 10.0),
-            **kwargs,
-        )
-    except requests.RequestException as exc:
-        global _api_available
-        _api_available = False
-        raise ApiError(
-            f"MoodMentor API is not reachable at {api_url()}. Start the API and database, then retry."
-        ) from exc
+    if _use_inprocess_api and _inprocess_client is not None:
+        response = _inprocess_client.request(method, path, headers=headers, **kwargs)
+    else:
+        try:
+            response = requests.request(
+                method,
+                f"{api_url()}{path}",
+                headers=headers,
+                timeout=(1.0, 10.0),
+                **kwargs,
+            )
+        except requests.RequestException as exc:
+            global _api_available
+            _api_available = False
+            raise ApiError(
+                f"MoodMentor API is not reachable at {api_url()}. Start the API and database, then retry."
+            ) from exc
     try:
         body = response.json()
     except ValueError:
         body = {}
-    if not response.ok:
+    if not (200 <= response.status_code < 400):
         detail = body.get("detail", f"API request failed ({response.status_code}).")
         if isinstance(detail, list):
             detail = "; ".join(item.get("msg", str(item)) for item in detail)
