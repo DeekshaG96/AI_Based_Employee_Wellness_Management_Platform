@@ -10155,7 +10155,7 @@ def _render_admin_overview_view() -> None:
         st.markdown("##### Recommendation Usage")
         st.caption("Saved cards generated each day · last 30 days · UTC")
         if recs_list:
-            rec_dates = pd.to_datetime([r.get("created_at") for r in recs_list], errors="coerce", utc=True).dropna()
+            rec_dates = pd.Series(pd.to_datetime([r.get("created_at") for r in recs_list], errors="coerce", utc=True)).dropna()
             if not rec_dates.empty:
                 day_df = rec_dates.dt.strftime("%Y-%m-%d").value_counts().sort_index().reset_index()
                 day_df.columns = ["Date", "Cards"]
