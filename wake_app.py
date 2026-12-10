@@ -1,4 +1,5 @@
 import os
+
 from playwright.sync_api import sync_playwright
 
 APP_URL = os.environ.get("STREAMLIT_APP_URL", "").strip()
