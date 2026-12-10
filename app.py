@@ -310,7 +310,11 @@ header[data-testid="stHeader"] {
   --card-3d-hover: 0 26px 56px -10px rgba(15, 118, 110, 0.22), 0 10px 24px -4px rgba(0, 0, 0, 0.05), inset 0 1px 1px rgba(255, 255, 255, 1);
 }
 
-html, body, [data-testid="stAppViewContainer"] {
+html, body, #MainMenu, header[data-testid="stHeader"], [data-testid="stToolbar"], footer {
+    visibility: hidden !important;
+    height: 0 !important;
+}
+[data-testid="stAppViewContainer"] {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
   color: var(--slate-900) !important;
   -webkit-font-smoothing: antialiased !important;
@@ -918,7 +922,7 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   border: 1px solid #ccfbf1;
   border-radius: 12px;
   padding: 9px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   box-shadow: 0 4px 12px rgba(13, 148, 136, 0.06);
 }
 .sidebar-user-card .user-title {
@@ -2933,7 +2937,7 @@ def _render_google_signin_button(key_suffix: str) -> None:
         _ = key_suffix
 
 
-def render_landing_and_auth():
+():
     """Render EquiMind's elegant, high-aesthetic executive wellness access sanctuary."""
     _handle_google_oauth_callback()
     st.markdown("""
@@ -2948,8 +2952,8 @@ def render_landing_and_auth():
     overflow-x: hidden;
 }
 [data-testid="stMainBlockContainer"], .block-container {
-    padding-top: 2.2rem !important;
-    padding-bottom: 1.75rem !important;
+    padding-top: 1.25rem !important;
+    padding-bottom: 3.5rem !important;
     max-width: 1220px !important;
 }
 /* Brand Header Bar */
@@ -2999,8 +3003,8 @@ def render_landing_and_auth():
     background: #f1f5ef;
     border: 1px solid #dce6da;
     border-radius: 10px;
-    padding: 9px 12px;
-    margin-bottom: 10px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
 }
 .equi-portal-banner--admin {
     background: #eef3ee;
@@ -3419,7 +3423,7 @@ table tbody tr:hover td {
     </div>
     <div>
         <span class="engine-status-badge">
-            ● Emotion AI Engine v3.2 Active
+            🔒 Private & k-Anonymous
         </span>
     </div>
 </div>
@@ -3447,7 +3451,7 @@ table tbody tr:hover td {
 """, unsafe_allow_html=True)
 
         try:
-            render_iframe(render_landing_hero_3d(), height=250)
+            render_iframe(render_landing_hero_3d(), height=230)
         except Exception:
             pass
 
@@ -3475,7 +3479,7 @@ table tbody tr:hover td {
                 """
                 <div class="equi-portal-banner">
                     <div class="equi-portal-title">Employee Sign In</div>
-                    <p class="equi-portal-desc">Sign in with your work email to view your private reflections, trends, and personalized care hub.</p>
+                    <p class="equi-portal-desc">Sign in with your work or Google email. New accounts provision immediately (k ≥ 5 org privacy).</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -3495,7 +3499,7 @@ table tbody tr:hover td {
                     placeholder="Enter your password",
                     key="user_portal_password_input",
                 )
-                st.markdown('<div style="height: 6px;"></div>', unsafe_allow_html=True)
+                st.markdown('<div style="text-align:right; margin:-4px 0 8px 0; font-size:0.75rem; color:#5b7464;">Forgot password? Use <strong>Continue with Google</strong> below or contact your admin.</div>', unsafe_allow_html=True)
                 user_submitted = st.form_submit_button(
                     "Sign In to User Dashboard →",
                     type="primary",
@@ -3611,7 +3615,7 @@ table tbody tr:hover td {
 """, unsafe_allow_html=True)
 
     # Full-Width 3-Pillar Foundation Grid (Perfect Visual Balance & Harmony)
-    st.markdown('<div style="height: 22px;"></div>', unsafe_allow_html=True)
+    st.markdown('<div style="text-align:center; font-size:0.75rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#5b7464; margin:10px 0 8px 0;">↓ Explore SomaSanctuary · MindEcho · Confidential Architecture</div>', unsafe_allow_html=True)
     f1, f2, f3 = st.columns(3, gap="medium")
     with f1:
         st.markdown("""
