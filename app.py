@@ -2948,7 +2948,7 @@ def render_landing_and_auth():
     overflow-x: hidden;
 }
 [data-testid="stMainBlockContainer"], .block-container {
-    padding-top: 4.5rem !important;
+    padding-top: 2.2rem !important;
     padding-bottom: 1.75rem !important;
     max-width: 1220px !important;
 }
@@ -3447,18 +3447,16 @@ table tbody tr:hover td {
 """, unsafe_allow_html=True)
 
         try:
-            render_iframe(render_landing_hero_3d(), height=280)
+            render_iframe(render_landing_hero_3d(), height=250)
         except Exception:
             pass
 
     # Right Column: Unified Calm Sign-in Card
     with col_card, st.container(border=True):
         st.markdown("""
-<div style="text-align: center; margin-bottom: 6px;">
-    <div class="disney-brand-title" style="font-size: 1.9rem !important; line-height: 1.1; letter-spacing: -0.02em; color: #294437 !important;">EquiMind</div>
-    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 0.90rem; color: #42634e; margin-top: 2px;">
-        Emotional Wellness Sanctuary
-    </div>
+<div style="text-align: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #ecefe9;">
+    <div style="font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #5b7464; margin-bottom: 2px;">Sanctuary Access</div>
+    <div style="font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 700; line-height: 1.15; color: #202923;">Welcome Back</div>
 </div>
 """, unsafe_allow_html=True)
 
